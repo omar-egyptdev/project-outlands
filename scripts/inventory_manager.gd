@@ -200,7 +200,7 @@ func get_items() -> Dictionary:
 
 func get_summary() -> String:
 	var parts := PackedStringArray()
-	for item_id in ItemDatabase.get_item_ids():
+	for item_id in [&"wood", &"stone", &"fiber"]:
 		var definition := ItemDatabase.get_definition(item_id)
 		parts.append("%s  %d" % [definition.get("name", String(item_id)), get_count(item_id)])
 	return "   |   ".join(parts)
