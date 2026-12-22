@@ -1,7 +1,6 @@
 extends StaticBody3D
 
-## Attach to a collidable world resource. The player calls interact() when
-## the resource is inside the interaction ray.
+## Resource node used by trees, stone deposits, and wild plants.
 
 @export var item_id: StringName = &"wood"
 @export_range(1, 20, 1) var item_amount: int = 2
@@ -20,14 +19,20 @@ func interact(actor: Node) -> void:
 	if _uses_remaining <= 0:
 		return
 
-	InventoryManager.add_item(item_id, item_amount)
+	if not InventoryManager.can_add_item(item_id, item_amount):
+		if actor.has_method("show_message"):
+			actor.call("show_message", "Inventory full. Make room before gathering more.")
+		return
+
+	if not InventoryManager.add_item(item_id, item_amount):
+		return
+
 	_uses_remaining -= 1
+	var definition := InventoryManager.get_item_definition(item_id)
+	var item_name: String = str(definition.get("name", String(item_id)))
 
 	if actor.has_method("show_message"):
-		actor.call(
-			"show_message",
-			"Collected %d %s." % [item_amount, String(item_id).capitalize()]
-		)
+		actor.call("show_message", "Collected %d %s." % [item_amount, item_name])
 
 	if _uses_remaining <= 0:
 		queue_free()
