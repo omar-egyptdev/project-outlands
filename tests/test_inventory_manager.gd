@@ -81,7 +81,7 @@ func _run_tests() -> void:
 	_check(InventoryManager.selected_slot_index == 10, "full inventory can still select a non-hotbar slot")
 
 	var actor := TEST_ACTOR_SCRIPT.new() as Node
-	root.add_child(actor)
+	add_child(actor)
 
 	# Bare hands can gather a tree, but yield only the base amount.
 	InventoryManager.clear()
