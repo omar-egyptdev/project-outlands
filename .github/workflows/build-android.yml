@@ -68,10 +68,31 @@ jobs:
           set -euo pipefail
           LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$GODOT_BIN" --audio-driver Dummy --editor --path . --quit
 
+      - name: Cache compiled four-ABI Android templates
+        id: android-template-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/android/android_debug.apk
+            build/android/android_release.apk
+          key: godot-3.6.3-android-r23c-all-abis-${{ hashFiles('scripts/build_android_templates.sh') }}
+
       - name: Build Godot Android export templates for all four ABIs
+        if: steps.android-template-cache.outputs.cache-hit != 'true'
         env:
           GODOT_BUILD_JOBS: "2"
         run: ./scripts/build_android_templates.sh
+
+      - name: Verify Android templates contain every ABI
+        shell: bash
+        run: |
+          set -euo pipefail
+          for TEMPLATE in build/android/android_debug.apk build/android/android_release.apk; do
+            test -s "$TEMPLATE"
+            for ABI in armeabi-v7a arm64-v8a x86 x86_64; do
+              unzip -Z1 "$TEMPLATE" | grep -E "(^|/)$ABI/libgodot_android\\.so$" >/dev/null
+            done
+          done
 
       - name: Create a temporary Android debug signing key
         shell: bash
