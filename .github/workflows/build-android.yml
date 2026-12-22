@@ -29,6 +29,11 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # The action defaults to installing the retired SDK package "tools".
+          # Install only platform-tools here; the next step installs pinned SDK
+          # platform, build-tools, CMake, and NDK packages explicitly.
+          packages: ''
 
       - name: Install Android SDK and NDK r23c
         shell: bash
