@@ -13,11 +13,13 @@ The repository now contains a real, procedural 3D prototype:
 - Resource gathering for wood, stone, and fiber.
 - A data-driven item database for wood, stone, and plant fiber.
 - A 24-slot inventory with stack limits, atomic add/remove operations, selected-slot details, and a dedicated inventory screen.
+- A data-driven field-crafting system with fiber rope, stone axe, stone pickaxe, and campfire kit recipes.
+- Crafting validates all ingredients and output capacity before consuming materials, including when consumed ingredients free the output slot.
 - Gathering checks inventory capacity first, so resources are never silently lost when the inventory is full.
 - A touch HUD with a virtual movement stick, camera drag, jump, use, and inventory controls on touchscreen devices.
 - The Compatibility renderer, selected to keep the rendering path suitable for a wide range of Android hardware.
 
-This is the foundation, not the finished game. Crafting, construction, hunger/thirst, wildlife, caves, saving, and progression are planned systems and are **not implemented yet**.
+The stone axe and stone pickaxe currently exist as craftable inventory items; their tool-use effects are not implemented yet. The campfire kit is craftable but cannot be placed yet. Construction, hunger/thirst, wildlife, caves, saving, and progression are planned systems and are **not implemented yet**.
 
 ## Engine
 
@@ -40,7 +42,8 @@ Official downloads: <https://godotengine.org/download/>
 | Jump | Space |
 | Sprint | Shift |
 | Gather resource | E |
-| Show/hide resource inventory panel | Tab |
+| Inventory | Tab |
+| Field crafting | C |
 | Release/capture mouse | Escape |
 
 Look directly at a tree, rock, or bush and press **E** to gather its resource.
