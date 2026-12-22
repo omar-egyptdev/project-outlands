@@ -198,7 +198,8 @@ func _create_tree(x: float, z: float) -> void:
 	trunk.material_override = _make_material(Color(0.31, 0.20, 0.11))
 	tree.add_child(trunk)
 
-	var lower_leaves_mesh := ConeMesh.new()
+	var lower_leaves_mesh := CylinderMesh.new()
+	lower_leaves_mesh.top_radius = 0.0
 	lower_leaves_mesh.bottom_radius = 1.15
 	lower_leaves_mesh.height = 2.7
 	lower_leaves_mesh.radial_segments = 7
@@ -208,7 +209,8 @@ func _create_tree(x: float, z: float) -> void:
 	lower_leaves.material_override = _make_material(Color(0.16, 0.32, 0.17))
 	tree.add_child(lower_leaves)
 
-	var upper_leaves_mesh := ConeMesh.new()
+	var upper_leaves_mesh := CylinderMesh.new()
+	upper_leaves_mesh.top_radius = 0.0
 	upper_leaves_mesh.bottom_radius = 0.82
 	upper_leaves_mesh.height = 2.25
 	upper_leaves_mesh.radial_segments = 7
