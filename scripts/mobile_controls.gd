@@ -1,12 +1,12 @@
 extends Control
 
-## Minimal touch HUD: left virtual stick, right-side camera drag, jump and use.
-## It is only shown on touchscreen devices.
+## Touch controls for movement, camera, jumping, gathering, and inventory.
 
 signal move_changed(direction: Vector2)
 signal look_changed(delta: Vector2)
 signal jump_pressed
 signal interact_pressed
+signal inventory_pressed
 
 const STICK_RADIUS: float = 58.0
 const BUTTON_RADIUS: float = 48.0
@@ -39,6 +39,10 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _begin_touch(touch_id: int, position: Vector2) -> void:
+	if _inside(position, _inventory_center(), BUTTON_RADIUS):
+		inventory_pressed.emit()
+		return
+
 	if _inside(position, _jump_center(), BUTTON_RADIUS):
 		jump_pressed.emit()
 		return
@@ -54,7 +58,7 @@ func _begin_touch(touch_id: int, position: Vector2) -> void:
 		queue_redraw()
 		return
 
-	if position.x >= size.x * 0.46 and position.y < size.y - 235.0 and _right_touch_id == -1:
+	if position.x >= size.x * 0.46 and position.y < size.y - 260.0 and _right_touch_id == -1:
 		_right_touch_id = touch_id
 		_right_last_position = position
 
@@ -93,6 +97,10 @@ func _interact_center() -> Vector2:
 	return Vector2(size.x - 86.0, size.y - 215.0)
 
 
+func _inventory_center() -> Vector2:
+	return Vector2(size.x - 86.0, size.y - 325.0)
+
+
 func _inside(position: Vector2, center: Vector2, radius: float) -> bool:
 	return position.distance_to(center) <= radius
 
@@ -105,8 +113,9 @@ func _draw() -> void:
 	draw_arc(stick_center, 70.0, 0.0, TAU, 48, Color(0.88, 0.94, 0.91, 0.50), 2.0)
 	draw_circle(stick_center + stick_offset, 30.0, Color(0.88, 0.94, 0.91, 0.42))
 
-	_draw_button(_jump_center(), "JUMP")
+	_draw_button(_inventory_center(), "BAG")
 	_draw_button(_interact_center(), "USE")
+	_draw_button(_jump_center(), "JUMP")
 
 
 func _draw_button(center: Vector2, label: String) -> void:
