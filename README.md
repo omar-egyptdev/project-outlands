@@ -25,11 +25,12 @@ The repository has Windows x86 and x86-64 export presets, Android ARMv7 and ARM6
 - Tool durability: 45 axe hits, 60 pickaxe hits. Durability appears in the hotbar and inventory. Matching-tool hits spend one point; tools break at zero.
 - 24-slot inventory with 99-item material stacks, atomic add/remove, and item details.
 - Field recipes for Fiber Rope, Stone Axe, Stone Pickaxe and Campfire Kit.
+- Placeable low-poly campfires with a glowing flame, animated firelight, four-minute starting fuel, and wood feeding (+90 seconds per Wood).
 - Crafting validates ingredient costs and output space before consuming materials.
 - Touch joystick, camera drag, jump, use, inventory and crafting.
 - GLES2-compatible 3D materials and mesh primitives.
 
-Campfire placement, building, hunger/thirst, wildlife, caves, saving and progression remain future gameplay milestones. The project is a playable systems prototype, not a finished commercial game.
+Building, hunger/thirst, wildlife, caves, saving and progression remain future gameplay milestones. The project is a playable systems prototype, not a finished commercial game.
 
 ## Engine setup
 
@@ -53,7 +54,7 @@ GLES2 is configured in `project.godot`. This is still a 3D game with real meshes
 | Crafting | C |
 | Release/capture mouse | Escape |
 
-Look at a tree, rock or bush and press E. Equip the Stone Axe for extra wood or the Stone Pickaxe for extra stone.
+Look at a tree, rock or bush and press E. Equip the Stone Axe for extra wood or the Stone Pickaxe for extra stone. Craft a Campfire Kit, select it, and aim at open terrain to place a campfire. Look at the campfire and press E with Wood in your inventory to add fuel.
 
 ## Exporting Windows builds
 

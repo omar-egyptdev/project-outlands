@@ -77,6 +77,7 @@ func _terrain():
 	instance.mesh=mesh
 	_world.add_child(instance)
 	var body=StaticBody.new()
+	body.add_to_group("placeable_ground")
 	var shape=CollisionShape.new()
 	shape.shape=mesh.create_trimesh_shape()
 	body.add_child(shape)

@@ -280,12 +280,18 @@ func _process(delta):
 	if _player == null:
 		return
 	var target = _player.get_interaction_target()
-	if target != null and target.has_method("interact"):
+	if target != null and target.is_in_group("placeable_ground") and InventoryManager.get_selected_item_id() == "campfire_kit":
+		_prompt_label.text = "[E] Place Campfire"
+	elif target != null and target.has_method("interact"):
 		var target_name = str(target.get("display_name"))
+		if target_name == "":
+			target_name = "Campfire"
 		var tool_type = str(target.get("bonus_tool_type"))
 		var equipped = str(_player.get_equipped_tool_type())
 		var prompt = "[E] Gather " + target_name
-		if tool_type != "" and equipped != tool_type:
+		if target.is_in_group("campfires"):
+			prompt = "[E] Add Wood / Check Fire"
+		elif tool_type != "" and equipped != tool_type:
 			var id = str(target.get("recommended_tool_id"))
 			prompt += "  •  " + str(ItemDatabase.get_definition(id).get("name", "matching tool")) + " improves yield"
 		elif tool_type != "":

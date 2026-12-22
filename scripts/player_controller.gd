@@ -1,5 +1,6 @@
 extends KinematicBody
 const TOOL_VIEW_SCRIPT = preload("res://scripts/first_person_tool_view.gd")
+const CAMPFIRE_PLACER_SCRIPT = preload("res://scripts/campfire_placer.gd")
 export(float) var walk_speed = 5.0
 export(float) var sprint_speed = 7.5
 export(float) var jump_velocity = 4.8
@@ -14,6 +15,7 @@ var _mobile_movement = Vector2.ZERO
 var _mobile_jump = false
 var _ui_locked = false
 var _tool_view = null
+var _campfire_placer = null
 func _ready():
  _ensure_input()
  if not OS.has_touchscreen_ui_hint():
@@ -21,6 +23,8 @@ func _ready():
  _ray.add_exception(self)
  _tool_view = TOOL_VIEW_SCRIPT.new()
  $Head/Camera.add_child(_tool_view)
+ _campfire_placer = CAMPFIRE_PLACER_SCRIPT.new()
+ add_child(_campfire_placer)
 func _ensure_input():
  var actions = {"move_forward":KEY_W,"move_back":KEY_S,"move_left":KEY_A,"move_right":KEY_D,"jump":KEY_SPACE,"sprint":KEY_SHIFT,"interact":KEY_E,"inventory":KEY_TAB,"crafting":KEY_C,"hotbar_1":KEY_1,"hotbar_2":KEY_2,"hotbar_3":KEY_3,"hotbar_4":KEY_4,"hotbar_5":KEY_5,"hotbar_6":KEY_6}
  for action in actions.keys():
@@ -128,11 +132,22 @@ func _try_interact():
  _ray.force_raycast_update()
  var target = get_interaction_target()
  var hit = false
- if _tool_view != null:
-  _tool_view.play_swing()
- if target != null and target.has_method("interact"):
+ if target != null and target.is_in_group("placeable_ground") and InventoryManager.get_selected_item_id() == "campfire_kit":
+  if _campfire_placer != null:
+   var world = get_tree().current_scene
+   if world == null:
+    world = get_parent()
+   hit = _campfire_placer.place_at(world, _ray.get_collision_point(), self) != null
+ elif target != null and target.has_method("interact"):
+  if _tool_view != null:
+   _tool_view.play_swing()
   hit = bool(target.interact(self))
  else:
-  show_message("Nothing to gather here. Look for a tree, rock, or bush.")
+  if InventoryManager.get_selected_item_id() == "campfire_kit":
+   show_message("Aim at open terrain to place the Campfire Kit.")
+  else:
+   if _tool_view != null:
+    _tool_view.play_swing()
+   show_message("Nothing to gather here. Look for a tree, rock, or bush.")
  if _hud != null:
   _hud.show_hit_feedback(hit)
