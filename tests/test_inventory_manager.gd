@@ -104,14 +104,14 @@ func _run():
  else:
   print("All inventory, crafting, gathering and durability tests passed.")
   get_tree().quit(0)
-func _resource(id,amount,uses,tool,recommended,bonus):
+func _resource(id,amount,uses,tool_type,recommended,bonus):
  var r=StaticBody.new()
  r.set_script(HARVESTABLE)
  r.set("item_id",id)
  r.set("item_amount",amount)
  r.set("display_name",id.capitalize()+" resource")
  r.set("harvest_uses",uses)
- r.set("bonus_tool_type",tool)
+ r.set("bonus_tool_type",tool_type)
  r.set("recommended_tool_id",recommended)
  r.set("tool_bonus_amount",bonus)
  add_child(r)
