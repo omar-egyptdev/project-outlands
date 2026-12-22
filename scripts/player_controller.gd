@@ -9,45 +9,63 @@ extends CharacterBody3D
 @export var mouse_sensitivity: float = 0.0022
 
 @onready var _head: Node3D = $Head
-@onready var _camera: Camera3D = $Head/Camera3D
 @onready var _interaction_ray: RayCast3D = $Head/Camera3D/InteractionRay
 
 var _pitch: float = 0.0
 var _hud: CanvasLayer
 var _mobile_movement: Vector2 = Vector2.ZERO
 var _mobile_jump_requested: bool = false
+var _inventory_open: bool = false
 
 
 func _ready() -> void:
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if not DisplayServer.is_touchscreen_available():
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_interaction_ray.add_exception(self)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		rotate_y(-event.relative.x * mouse_sensitivity)
-		_pitch = clampf(_pitch - event.relative.y * mouse_sensitivity, -1.48, 1.48)
-		_head.rotation.x = _pitch
-
 	if event.is_action_pressed("ui_cancel"):
-		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		else:
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		get_viewport().set_input_as_handled()
-		return
-
-	if event.is_action_pressed("interact"):
-		_try_interact()
+		if _inventory_open and _hud != null:
+			_hud.call("set_inventory_visible", false)
+		elif not DisplayServer.is_touchscreen_available():
+			Input.mouse_mode = (
+				Input.MOUSE_MODE_VISIBLE
+				if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+				else Input.MOUSE_MODE_CAPTURED
+			)
 		get_viewport().set_input_as_handled()
 		return
 
 	if event.is_action_pressed("inventory") and _hud != null:
 		_hud.call("toggle_inventory")
 		get_viewport().set_input_as_handled()
+		return
+
+	if _inventory_open:
+		return
+
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		rotate_y(-event.relative.x * mouse_sensitivity)
+		_pitch = clampf(_pitch - event.relative.y * mouse_sensitivity, -1.48, 1.48)
+		_head.rotation.x = _pitch
+
+	if event.is_action_pressed("interact"):
+		_try_interact()
+		get_viewport().set_input_as_handled()
 
 
 func _physics_process(delta: float) -> void:
+	if _inventory_open:
+		velocity.x = 0.0
+		velocity.z = 0.0
+		if not is_on_floor():
+			velocity.y -= float(ProjectSettings.get_setting("physics/3d/default_gravity")) * delta
+		else:
+			velocity.y = 0.0
+		move_and_slide()
+		return
+
 	var input_vector := Input.get_vector(
 		"move_left",
 		"move_right",
@@ -84,7 +102,26 @@ func set_hud(hud: CanvasLayer) -> void:
 	_hud = hud
 
 
+func set_inventory_open(is_open: bool) -> void:
+	_inventory_open = is_open
+	_mobile_movement = Vector2.ZERO
+	_mobile_jump_requested = false
+
+	if is_open:
+		velocity.x = 0.0
+		velocity.z = 0.0
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif not DisplayServer.is_touchscreen_available():
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func is_inventory_open() -> bool:
+	return _inventory_open
+
+
 func get_interaction_target() -> Node:
+	if _inventory_open:
+		return null
 	if _interaction_ray.is_colliding():
 		return _interaction_ray.get_collider() as Node
 	return null
@@ -96,24 +133,32 @@ func show_message(message: String) -> void:
 
 
 func set_mobile_movement(direction: Vector2) -> void:
-	_mobile_movement = direction.limit_length(1.0)
+	if not _inventory_open:
+		_mobile_movement = direction.limit_length(1.0)
 
 
 func apply_mobile_look(delta: Vector2) -> void:
+	if _inventory_open:
+		return
 	rotate_y(-delta.x * 0.004)
 	_pitch = clampf(_pitch - delta.y * 0.004, -1.48, 1.48)
 	_head.rotation.x = _pitch
 
 
 func request_mobile_jump() -> void:
-	_mobile_jump_requested = true
+	if not _inventory_open:
+		_mobile_jump_requested = true
 
 
 func request_mobile_interact() -> void:
-	_try_interact()
+	if not _inventory_open:
+		_try_interact()
 
 
 func _try_interact() -> void:
+	if _inventory_open:
+		return
+
 	_interaction_ray.force_raycast_update()
 	var target := get_interaction_target()
 
