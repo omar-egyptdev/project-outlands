@@ -41,6 +41,17 @@ jobs:
             exit 1
           fi
 
+      - name: Run inventory regression tests
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/test_inventory_manager.gd 2>&1 | tee "$RUNNER_TEMP/inventory-tests.log"
+          if grep -E "SCRIPT ERROR:|ERROR:|FAIL:" "$RUNNER_TEMP/inventory-tests.log"; then
+            echo "Inventory regression tests reported an error." >&2
+            exit 1
+          fi
+          grep -q "All inventory tests passed." "$RUNNER_TEMP/inventory-tests.log"
+
       - name: Boot the main scene headlessly
         shell: bash
         run: |
