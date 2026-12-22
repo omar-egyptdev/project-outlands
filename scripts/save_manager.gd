@@ -8,6 +8,7 @@ const CAMPFIRE_SCRIPT = preload("res://scripts/campfire.gd")
 const BUILDING_PLACER_SCRIPT = preload("res://scripts/building_placer.gd")
 
 var last_error = ""
+var load_on_start = false
 
 
 func save_game(player, path = SAVE_PATH, world_root = null):

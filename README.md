@@ -17,6 +17,11 @@ The repository has Windows x86 and x86-64 export presets, Android ARMv7 and ARM6
 ## Current playable systems
 
 - Procedurally generated 3D island with grassy hills, sandy beach, ocean, sky and directional sunlight.
+- Custom low-poly OBJ models for pine trees, rocks, shrubs, hand tools, campfires, construction pieces and the Shore Stalker creature.
+- A hand-authored stylized texture atlas for bark, evergreen needles, rock, leaves, berries, lumber, sand and worked metal.
+- Original PCM WAV effects for chopping, mining, footsteps, item pickup, construction, campfire fuel, creature impacts and creature vocalization.
+- Title menu with New Expedition, Continue and Quit; in-game pause menu with Resume, Save, Main Menu and Quit.
+- Hostile Shore Stalkers pursue and attack the player; defeated creatures drop Raw Meat.
 - First-person KinematicBody controller with mouse look, WASD movement, jump, sprint, gravity and collision.
 - Resource gathering for wood, stone and plant fiber.
 - Three-hit trees and stone deposits. Matching tools triple the yield.
@@ -34,7 +39,7 @@ The repository has Windows x86 and x86-64 export presets, Android ARMv7 and ARM6
 - Touch joystick, camera drag, jump, use, inventory and crafting.
 - GLES2-compatible 3D materials and mesh primitives.
 
-Roofs, doors, building upgrades, wildlife, caves and progression remain future gameplay milestones. The project is a playable systems prototype, not a finished commercial game.
+Roofs, doors, building upgrades, expanded world progression, additional enemy species, advanced combat animations, more biomes, quests and a broader soundscape remain future milestones. The project is an early-access playable prototype, not a finished commercial game. The current SFX are original synthesized game effects, not recorded real-world Foley.
 
 ## Engine setup
 

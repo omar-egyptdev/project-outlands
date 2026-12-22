@@ -24,6 +24,12 @@ func interact(actor):
  if not InventoryManager.add_item(item_id, amount):
   return false
  _uses_remaining -= 1
+ if item_id == "wood":
+  AudioManager.play("wood_hit", -4.0, rand_range(0.94, 1.08))
+ elif item_id == "stone":
+  AudioManager.play("stone_hit", -4.0, rand_range(0.92, 1.06))
+ else:
+  AudioManager.play("pickup", -6.0, rand_range(0.94, 1.08))
  var label = str(InventoryManager.get_item_definition(item_id).get("name", item_id))
  var message = "Collected %d %s." % [amount, label]
  if matching:

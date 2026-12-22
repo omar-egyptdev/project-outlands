@@ -21,7 +21,9 @@ var _campfire_placer = null
 var _building_placer = null
 var _survival_stats = null
 var _dead = false
+var _footstep_timer = 0.0
 func _ready():
+ add_to_group("player")
  _ensure_input()
  if not OS.has_touchscreen_ui_hint():
   Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
@@ -50,8 +52,13 @@ func _unhandled_input(event):
    get_tree().reload_current_scene()
   return
  if event.is_action_pressed("ui_cancel"):
-  if _ui_locked and _hud != null:
-   _hud.close_active_panel()
+  if _hud != null and _hud.has_method("toggle_pause_menu"):
+   if _hud.is_pause_menu_visible():
+    _hud.toggle_pause_menu()
+   elif _hud.is_any_panel_open():
+    _hud.close_active_panel()
+   else:
+    _hud.toggle_pause_menu()
   elif not OS.has_touchscreen_ui_hint():
    Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED)
   get_tree().set_input_as_handled()
@@ -118,6 +125,14 @@ func _physics_process(delta):
  _mobile_jump = false
  _survival_stats.advance(delta,wants_sprint)
  velocity = move_and_slide(velocity,Vector3.UP)
+ var horizontal_speed = Vector2(velocity.x, velocity.z).length()
+ if is_on_floor() and horizontal_speed > 1.0:
+  _footstep_timer -= delta
+  if _footstep_timer <= 0.0:
+   AudioManager.play("footstep", -10.0, rand_range(0.92, 1.08))
+   _footstep_timer = 0.32 if wants_sprint else 0.46
+ else:
+  _footstep_timer = 0.0
 func set_hud(hud):
  _hud = hud
 func set_ui_locked(value):
@@ -142,6 +157,14 @@ func restore_thirst(amount):
  return _survival_stats.restore_thirst(amount) if _survival_stats != null else 0.0
 func is_dead():
  return _dead
+func take_damage(amount):
+ if _dead or _survival_stats == null:
+  return 0.0
+ var applied = _survival_stats.take_damage(amount)
+ AudioManager.play("enemy_hit", -7.0, rand_range(0.94, 1.05))
+ if _hud != null:
+  _hud.show_message("You were hit for %d damage. %s" % [int(applied), _survival_stats.get_summary()])
+ return applied
 func get_interaction_target():
  if _ui_locked or _dead:
   return null

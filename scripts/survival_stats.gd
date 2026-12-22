@@ -50,6 +50,17 @@ func restore_thirst(amount):
     emit_signal("changed")
     return thirst - before
 
+func take_damage(amount):
+    if amount <= 0 or _dead:
+        return 0.0
+    var before = health
+    health = max(0.0, health - amount)
+    emit_signal("changed")
+    if health <= 0.0:
+        _dead = true
+        emit_signal("died")
+    return before - health
+
 func restore_health(amount):
     if amount <= 0 or _dead:
         return 0.0

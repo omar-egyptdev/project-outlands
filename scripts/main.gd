@@ -3,13 +3,18 @@ const PLAYER_SCENE=preload("res://scenes/player.tscn")
 const HUD_SCRIPT=preload("res://scripts/hud.gd")
 const HARVESTABLE=preload("res://scripts/harvestable.gd")
 const WATER_SOURCE=preload("res://scripts/water_source.gd")
+const ENEMY_SCRIPT=preload("res://scripts/enemy.gd")
+const ASSET_TEXTURE=preload("res://assets/textures/outlands_atlas.png")
 const RADIUS=34.0
 const SEGMENTS=72
 var _noise=OpenSimplexNoise.new()
 var _world=null
 var _player=null
 var _hud=null
+var _asset_meshes={}
+var _asset_material_cache=null
 func _ready():
+	_load_asset_meshes()
 	_noise.seed=731942
 	_noise.octaves=3
 	_noise.period=18.18
@@ -20,9 +25,38 @@ func _ready():
 	_ocean()
 	_terrain()
 	_resources()
+	_spawn_enemies()
 	_create_freshwater_spring()
 	_spawn_player()
 	_spawn_hud()
+func _load_asset_meshes():
+	for asset_name in ["pine_tree","rock_deposit","fiber_bush","berry_bush","campfire","stone_axe","stone_pickaxe","wood_foundation","wood_wall","shore_stalker"]:
+		var mesh=load("res://assets/models/%s.obj" % asset_name)
+		if mesh == null:
+			push_error("Missing imported model asset: %s" % asset_name)
+		else:
+			_asset_meshes[asset_name]=mesh
+
+func _asset_material():
+	if _asset_material_cache != null:
+		return _asset_material_cache
+	var material=SpatialMaterial.new()
+	material.albedo_texture=ASSET_TEXTURE
+	material.roughness=0.88
+	_asset_material_cache=material
+	return material
+
+func _add_asset(parent,asset_name,position=Vector3.ZERO,scale=Vector3.ONE):
+	if not _asset_meshes.has(asset_name):
+		return null
+	var instance=MeshInstance.new()
+	instance.mesh=_asset_meshes[asset_name]
+	instance.translation=position
+	instance.scale=scale
+	instance.material_override=_asset_material()
+	parent.add_child(instance)
+	return instance
+
 func _environment():
 	var env=Environment.new()
 	env.background_mode=Environment.BG_SKY
@@ -131,117 +165,73 @@ func _add_mesh(parent,mesh,color,pos):
 	mi.material_override=_material(color)
 	parent.add_child(mi)
 func _tree(x,z):
-	var n=StaticBody.new()
-	n.name="PineTree"
-	_config(n,"wood",1,"Pine tree",3,"axe","stone_axe",2)
-	n.translation=Vector3(x,_height(x,z),z)
-	var trunk=CylinderMesh.new()
-	trunk.top_radius=0.16
-	trunk.bottom_radius=0.25
-	trunk.height=2.5
-	trunk.radial_segments=7
-	_add_mesh(n,trunk,Color(0.31,0.20,0.11),Vector3(0,1.25,0))
-	var low=CylinderMesh.new()
-	low.top_radius=0
-	low.bottom_radius=1.15
-	low.height=2.7
-	low.radial_segments=7
-	_add_mesh(n,low,Color(0.16,0.32,0.17),Vector3(0,2.65,0))
-	var high=CylinderMesh.new()
-	high.top_radius=0
-	high.bottom_radius=0.82
-	high.height=2.25
-	high.radial_segments=7
-	_add_mesh(n,high,Color(0.21,0.39,0.20),Vector3(0,3.72,0))
+	var node=StaticBody.new()
+	node.name="PineTree"
+	_config(node,"wood",1,"Pine tree",3,"axe","stone_axe",2)
+	node.translation=Vector3(x,_height(x,z),z)
+	_add_asset(node,"pine_tree")
 	var shape=CapsuleShape.new()
-	shape.radius=0.58
-	shape.height=4.6
-	var c=CollisionShape.new()
-	c.shape=shape
-	c.translation.y=2.15
-	n.add_child(c)
-	_world.add_child(n)
+	shape.radius=0.60
+	shape.height=4.55
+	var collision=CollisionShape.new()
+	collision.shape=shape
+	collision.translation.y=2.15
+	node.add_child(collision)
+	_world.add_child(node)
+
 func _rock(x,z,rng):
-	var n=StaticBody.new()
-	n.name="Rock"
-	_config(n,"stone",1,"Stone deposit",3,"pickaxe","stone_pickaxe",2)
-	n.translation=Vector3(x,_height(x,z),z)
-	n.rotation.y=rng.randf_range(0,TAU)
-	var mesh=SphereMesh.new()
-	mesh.radius=1
-	mesh.height=1.65
-	mesh.radial_segments=8
-	mesh.rings=4
-	var mi=MeshInstance.new()
-	mi.mesh=mesh
-	mi.scale=Vector3(rng.randf_range(0.85,1.35),rng.randf_range(0.65,0.95),rng.randf_range(0.85,1.25))
-	mi.translation.y=0.56
-	mi.material_override=_material(Color(0.39,0.43,0.42))
-	n.add_child(mi)
-	var box=BoxShape.new()
-	box.extents=Vector3(1.1,0.675,1.0)
-	var c=CollisionShape.new()
-	c.shape=box
-	c.translation.y=0.62
-	n.add_child(c)
-	_world.add_child(n)
+	var node=StaticBody.new()
+	node.name="Rock"
+	_config(node,"stone",1,"Stone deposit",3,"pickaxe","stone_pickaxe",2)
+	node.translation=Vector3(x,_height(x,z),z)
+	node.rotation.y=rng.randf_range(0,TAU)
+	_add_asset(node,"rock_deposit")
+	var shape=BoxShape.new()
+	shape.extents=Vector3(1.1,0.68,1.0)
+	var collision=CollisionShape.new()
+	collision.shape=shape
+	collision.translation.y=0.62
+	node.add_child(collision)
+	_world.add_child(node)
+
 func _bush(x,z,rng):
-	var n=StaticBody.new()
-	n.name="FiberBush"
-	_config(n,"fiber",rng.randi_range(2,3),"Wild plant",1)
-	n.translation=Vector3(x,_height(x,z),z)
-	for pos in [Vector3(-0.28,0.35,0),Vector3(0.22,0.42,0.10),Vector3(0,0.38,-0.25)]:
-		var mesh=SphereMesh.new()
-		mesh.radius=0.48
-		mesh.height=0.78
-		mesh.radial_segments=7
-		mesh.rings=4
-		var mi=MeshInstance.new()
-		mi.mesh=mesh
-		mi.translation=pos
-		mi.material_override=_material(Color(0.31,rng.randf_range(0.40,0.49),0.19))
-		n.add_child(mi)
-	var sphere=SphereShape.new()
-	sphere.radius=0.72
-	var c=CollisionShape.new()
-	c.shape=sphere
-	c.translation.y=0.38
-	n.add_child(c)
-	_world.add_child(n)
+	var node=StaticBody.new()
+	node.name="FiberBush"
+	_config(node,"fiber",rng.randi_range(2,3),"Wild plant",1)
+	node.translation=Vector3(x,_height(x,z),z)
+	_add_asset(node,"fiber_bush")
+	var shape=SphereShape.new()
+	shape.radius=0.72
+	var collision=CollisionShape.new()
+	collision.shape=shape
+	collision.translation.y=0.38
+	node.add_child(collision)
+	_world.add_child(node)
+
 func _berry_bush(x,z,rng):
-	var n=StaticBody.new()
-	n.name="BerryBush"
-	_config(n,"berries",rng.randi_range(2,4),"Berry bush",1)
-	n.translation=Vector3(x,_height(x,z),z)
-	for pos in [Vector3(-0.28,0.36,0),Vector3(0.22,0.43,0.12),Vector3(0,0.35,-0.24)]:
-		var mesh=SphereMesh.new()
-		mesh.radius=0.42
-		mesh.height=0.70
-		mesh.radial_segments=7
-		mesh.rings=4
-		var leaf=MeshInstance.new()
-		leaf.mesh=mesh
-		leaf.translation=pos
-		leaf.material_override=_material(Color(0.18,rng.randf_range(0.34,0.42),0.17))
-		n.add_child(leaf)
-	for pos in [Vector3(-0.18,0.48,0.20),Vector3(0.17,0.52,-0.08),Vector3(0.04,0.29,-0.34)]:
-		var mesh=SphereMesh.new()
-		mesh.radius=0.105
-		mesh.height=0.13
-		mesh.radial_segments=6
-		mesh.rings=3
-		var berry=MeshInstance.new()
-		berry.mesh=mesh
-		berry.translation=pos
-		berry.material_override=_material(Color(0.72,0.10,0.16))
-		n.add_child(berry)
+	var node=StaticBody.new()
+	node.name="BerryBush"
+	_config(node,"berries",rng.randi_range(2,4),"Berry bush",1)
+	node.translation=Vector3(x,_height(x,z),z)
+	_add_asset(node,"berry_bush")
 	var shape=SphereShape.new()
 	shape.radius=0.68
-	var c=CollisionShape.new()
-	c.shape=shape
-	c.translation.y=0.36
-	n.add_child(c)
-	_world.add_child(n)
+	var collision=CollisionShape.new()
+	collision.shape=shape
+	collision.translation.y=0.36
+	node.add_child(collision)
+	_world.add_child(node)
+
+func _spawn_enemies():
+	var rng=RandomNumberGenerator.new()
+	rng.seed=330817
+	for index in range(3):
+		var point=_point(rng,17.0,25.0)
+		var enemy=ENEMY_SCRIPT.new()
+		enemy.name="ShoreStalker_%02d" % (index+1)
+		enemy.translation=Vector3(point.x,_height(point.x,point.y)+0.08,point.y)
+		_world.add_child(enemy)
+
 func _create_freshwater_spring():
 	var spring=WATER_SOURCE.new()
 	spring.name="FreshwaterSpring"
@@ -257,3 +247,6 @@ func _spawn_hud():
 	_hud.bind_player(_player)
 	_player.set_hud(_hud)
 	_hud.show_message("You washed ashore. Gather what you need to survive.")
+	if SaveManager.load_on_start:
+		SaveManager.load_on_start=false
+		_player.call_deferred("load_game")

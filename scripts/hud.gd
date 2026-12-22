@@ -25,8 +25,10 @@ var _active_panel = ""
 var _message_time = 0.0
 var _feedback_time = 0.0
 var _feedback_color = Color(1, 1, 1, 1)
+var _pause_overlay = null
 
 func _ready():
+ pause_mode = Node.PAUSE_MODE_PROCESS
  _root = Control.new()
  _root.anchor_right = 1
  _root.anchor_bottom = 1
@@ -44,9 +46,80 @@ func _ready():
  _create_controls_hint()
  _create_inventory()
  _create_crafting()
+ _create_pause_menu()
  InventoryManager.connect("inventory_changed", self, "_refresh_inventory")
  InventoryManager.connect("selected_slot_changed", self, "_on_selected_slot_changed")
  _refresh_inventory()
+
+func _create_pause_menu():
+ _pause_overlay = PanelContainer.new()
+ _pause_overlay.visible = false
+ _pause_overlay.pause_mode = Node.PAUSE_MODE_PROCESS
+ _pause_overlay.anchor_left = 0.5
+ _pause_overlay.anchor_right = 0.5
+ _pause_overlay.anchor_top = 0.5
+ _pause_overlay.anchor_bottom = 0.5
+ _pause_overlay.margin_left = -190
+ _pause_overlay.margin_right = 190
+ _pause_overlay.margin_top = -205
+ _pause_overlay.margin_bottom = 205
+ var style = StyleBoxFlat.new()
+ style.bg_color = Color(0.025, 0.045, 0.045, 0.97)
+ style.border_color = Color(0.39, 0.53, 0.39, 0.95)
+ style.set_border_width_all(2)
+ style.set_corner_radius_all(6)
+ style.content_margin_left = 24
+ style.content_margin_right = 24
+ style.content_margin_top = 22
+ style.content_margin_bottom = 22
+ _pause_overlay.add_stylebox_override("panel", style)
+ _root.add_child(_pause_overlay)
+ var column = VBoxContainer.new()
+ column.alignment = VBoxContainer.ALIGN_CENTER
+ _pause_overlay.add_child(column)
+ var title = _make_label("PAUSED", 26, Color(0.87, 0.86, 0.69))
+ title.align = Label.ALIGN_CENTER
+ column.add_child(title)
+ _pause_add_button(column, "RESUME", "_pause_resume")
+ _pause_add_button(column, "SAVE GAME", "_pause_save")
+ _pause_add_button(column, "MAIN MENU", "_pause_main_menu")
+ _pause_add_button(column, "QUIT", "_pause_quit")
+
+func _pause_add_button(parent, value, method):
+ var button = Button.new()
+ button.text = value
+ button.rect_min_size = Vector2(0, 48)
+ button.connect("pressed", self, method)
+ parent.add_child(button)
+
+func is_pause_menu_visible():
+ return _pause_overlay != null and _pause_overlay.visible
+
+func is_any_panel_open():
+ return _active_panel != ""
+
+func toggle_pause_menu():
+ if _pause_overlay == null:
+  return
+ var opening = not _pause_overlay.visible
+ _pause_overlay.visible = opening
+ if _player != null:
+  _player.set_ui_locked(opening)
+ get_tree().paused = opening
+
+func _pause_resume():
+ toggle_pause_menu()
+
+func _pause_save():
+ if _player != null:
+  _player.save_game()
+
+func _pause_main_menu():
+ get_tree().paused = false
+ get_tree().change_scene("res://scenes/title_menu.tscn")
+
+func _pause_quit():
+ get_tree().quit()
 
 func _make_label(value, font_size, color):
  var label = Label.new()

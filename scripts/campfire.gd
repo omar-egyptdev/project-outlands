@@ -27,25 +27,14 @@ func _ready():
 
 
 func _build_physical_campfire():
-    var log_material = _make_material(Color(0.30, 0.17, 0.085))
-    _add_log(Vector3(0.0, 0.13, 0.0), Vector3(0.0, 0.0, 90.0), log_material)
-    _add_log(Vector3(0.0, 0.21, 0.0), Vector3(0.0, 90.0, 90.0), log_material)
-    _add_log(Vector3(0.0, 0.29, 0.0), Vector3(0.0, 0.0, 90.0), log_material)
-
-    var stone_material = _make_material(Color(0.34, 0.37, 0.35))
-    for index in range(8):
-        var angle = TAU * float(index) / 8.0
-        var stone = SphereMesh.new()
-        stone.radius = 0.18
-        stone.height = 0.22
-        stone.radial_segments = 6
-        stone.rings = 3
-        var instance = MeshInstance.new()
-        instance.mesh = stone
-        instance.translation = Vector3(cos(angle) * 0.53, 0.13, sin(angle) * 0.53)
-        instance.scale = Vector3(1.1, 0.72, 0.95)
-        instance.material_override = stone_material
-        add_child(instance)
+    var model = MeshInstance.new()
+    model.name = "TexturedCampfire"
+    model.mesh = load("res://assets/models/campfire.obj")
+    var material = SpatialMaterial.new()
+    material.albedo_texture = load("res://assets/textures/outlands_atlas.png")
+    material.roughness = 0.92
+    model.material_override = material
+    add_child(model)
 
     var collision = CollisionShape.new()
     var shape = BoxShape.new()
@@ -171,6 +160,7 @@ func interact(actor):
         return false
 
     remaining_fuel_seconds = min(MAX_FUEL_SECONDS, remaining_fuel_seconds + FUEL_PER_WOOD_SECONDS)
+    AudioManager.play("fire_add", -5.0, rand_range(0.92, 1.08))
     if actor.has_method("show_message"):
         actor.call("show_message", "Added Wood. Campfire fuel: %s." % _format_fuel())
     return true

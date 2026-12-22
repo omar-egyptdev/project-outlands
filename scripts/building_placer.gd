@@ -35,8 +35,7 @@ func place_foundation(parent, world_position, actor):
     foundation.collision_mask = 1
     foundation.translation = Vector3(snapped_x, world_position.y + 0.16, snapped_z)
 
-    var mesh = CubeMesh.new()
-    mesh.size = Vector3(3.0, 0.3, 3.0)
+    var mesh = load("res://assets/models/wood_foundation.obj")
     var instance = MeshInstance.new()
     instance.mesh = mesh
     instance.material_override = _wood_material()
@@ -49,6 +48,7 @@ func place_foundation(parent, world_position, actor):
     foundation.add_child(collision)
 
     parent.add_child(foundation)
+    AudioManager.play("build_place", -4.0, rand_range(0.94, 1.06))
     _message(actor, "Wood foundation placed.")
     return foundation
 
@@ -99,8 +99,7 @@ func place_wall(foundation, world_position, actor):
     wall.translation = local_position
     wall.rotation.y = wall_rotation
 
-    var mesh = CubeMesh.new()
-    mesh.size = Vector3(3.0, 2.7, 0.18)
+    var mesh = load("res://assets/models/wood_wall.obj")
     var instance = MeshInstance.new()
     instance.mesh = mesh
     instance.material_override = _wood_material()
@@ -113,13 +112,14 @@ func place_wall(foundation, world_position, actor):
     wall.add_child(collision)
 
     foundation.add_child(wall)
+    AudioManager.play("build_place", -4.0, rand_range(0.94, 1.06))
     _message(actor, "Wood wall attached to the foundation.")
     return wall
 
 
 func _wood_material():
     var material = SpatialMaterial.new()
-    material.albedo_color = Color(0.39, 0.25, 0.13)
+    material.albedo_texture = load("res://assets/textures/outlands_atlas.png")
     material.roughness = 0.92
     return material
 

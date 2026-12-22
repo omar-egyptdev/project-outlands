@@ -69,7 +69,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          LIBGL_ALWAYS_SOFTWARE=1 timeout 30s xvfb-run -a godot --audio-driver Dummy --path . --quit 2>&1 | tee "$RUNNER_TEMP/boot.log"
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 30s xvfb-run -a godot --audio-driver Dummy --path . res://scenes/main.tscn --quit 2>&1 | tee "$RUNNER_TEMP/boot.log"
           if grep -E "SCRIPT ERROR:|ERROR:" "$RUNNER_TEMP/boot.log" | grep -v "tk_rb\\[ofs\\]"; then
             echo "Godot reported an error while booting the main scene." >&2
             exit 1
