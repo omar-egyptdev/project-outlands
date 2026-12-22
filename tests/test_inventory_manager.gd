@@ -85,7 +85,6 @@ func _run_tests() -> void:
 
 	# Bare hands can gather a tree, but yield only the base amount.
 	InventoryManager.clear()
-	actor.call("set_equipped_tool_type", &"")
 	var bare_tree := _make_harvestable(&"wood", 1, 3, &"axe", &"stone_axe", 2)
 	await process_frame
 	for _hit in range(3):
@@ -95,7 +94,6 @@ func _run_tests() -> void:
 
 	# The matching axe doubles the tree yield in the same three hits.
 	InventoryManager.clear()
-	actor.call("set_equipped_tool_type", &"axe")
 	_check(InventoryManager.add_item(&"stone_axe", 1), "crafted axe can be placed in hotbar")
 	InventoryManager.select_hotbar_slot(0)
 	var axe_tree := _make_harvestable(&"wood", 1, 3, &"axe", &"stone_axe", 2)
@@ -107,7 +105,8 @@ func _run_tests() -> void:
 
 	# The wrong tool does not receive the bonus.
 	InventoryManager.clear()
-	actor.call("set_equipped_tool_type", &"pickaxe")
+	_check(InventoryManager.add_item(&"stone_pickaxe", 1), "wrong tool can be selected")
+	InventoryManager.select_hotbar_slot(0)
 	var wrong_tool_tree := _make_harvestable(&"wood", 1, 3, &"axe", &"stone_axe", 2)
 	await process_frame
 	wrong_tool_tree.call("interact", actor)
@@ -116,7 +115,8 @@ func _run_tests() -> void:
 
 	# Pickaxes increase stone yield.
 	InventoryManager.clear()
-	actor.call("set_equipped_tool_type", &"pickaxe")
+	_check(InventoryManager.add_item(&"stone_pickaxe", 1), "stone pickaxe can be selected")
+	InventoryManager.select_hotbar_slot(0)
 	var rock := _make_harvestable(&"stone", 1, 3, &"pickaxe", &"stone_pickaxe", 2)
 	await process_frame
 	for _hit in range(3):
@@ -157,7 +157,7 @@ func _make_harvestable(
 	resource.set("item_amount", base_amount)
 	resource.set("display_name", String(item_id).capitalize() + " resource")
 	resource.set("harvest_uses", uses)
-	resource.set("required_tool_type", tool_type)
+	resource.set("bonus_tool_type", tool_type)
 	resource.set("recommended_tool_id", recommended_tool)
 	resource.set("tool_bonus_amount", tool_bonus)
 	add_child(resource)

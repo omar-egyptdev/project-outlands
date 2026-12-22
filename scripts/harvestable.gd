@@ -6,7 +6,7 @@ extends StaticBody3D
 @export_range(1, 20, 1) var item_amount: int = 1
 @export var display_name: String = "Resource"
 @export_range(1, 10, 1) var harvest_uses: int = 1
-@export var required_tool_type: StringName = &""
+@export var bonus_tool_type: StringName = &""
 @export var recommended_tool_id: StringName = &""
 @export_range(0, 20, 1) var tool_bonus_amount: int = 0
 
@@ -27,8 +27,8 @@ func interact(actor: Node) -> void:
 		equipped_tool_type = StringName(actor.call("get_equipped_tool_type"))
 
 	var matching_tool_equipped := (
-		required_tool_type != &""
-		and equipped_tool_type == required_tool_type
+		bonus_tool_type != &""
+		and equipped_tool_type == bonus_tool_type
 	)
 	var amount_to_collect := item_amount
 	if matching_tool_equipped:
@@ -54,7 +54,7 @@ func interact(actor: Node) -> void:
 			).get("name", "tool")
 		)
 		message = "Used %s: +%d %s." % [tool_name, amount_to_collect, item_name]
-	elif required_tool_type != &"":
+	elif bonus_tool_type != &"":
 		var recommended_name := str(
 			InventoryManager.get_item_definition(recommended_tool_id).get(
 				"name",

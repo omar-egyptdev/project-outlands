@@ -453,15 +453,15 @@ func _process(delta: float) -> void:
 	var target := _player.call("get_interaction_target") as Node
 	if target != null and target.has_method("interact"):
 		var target_name := str(target.get("display_name"))
-		var required_tool := StringName(target.get("required_tool_type"))
+		var bonus_tool := StringName(target.get("bonus_tool_type"))
 		var equipped_tool := StringName(_player.call("get_equipped_tool_type"))
 		var prompt := "[E] Gather " + target_name
 
-		if required_tool != &"" and equipped_tool != required_tool:
+		if bonus_tool != &"" and equipped_tool != bonus_tool:
 			var tool_id := StringName(target.get("recommended_tool_id"))
 			var tool_name := str(ItemDatabase.get_definition(tool_id).get("name", "matching tool"))
 			prompt += "  •  " + tool_name + " improves yield"
-		elif required_tool != &"":
+		elif bonus_tool != &"":
 			prompt = "[E] Use " + _player.call("get_equipped_item_name") + " on " + target_name
 
 		_prompt_label.text = prompt
