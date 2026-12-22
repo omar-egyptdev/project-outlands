@@ -251,7 +251,7 @@ func _create_inventory(root: Control) -> void:
 		slot_button.toggle_mode = true
 		slot_button.add_theme_font_size_override("font_size", 13)
 		slot_button.add_theme_color_override("font_color", Color(0.94, 0.95, 0.88))
-		slot_button.add_theme_color_override("font_hover_color", Color.WHITE)
+		slot_button.add_theme_color_override("font_hover_color", Color(1, 1, 1, 1))
 		slot_button.add_theme_stylebox_override(
 			"normal",
 			_make_panel_style(Color(0.10, 0.13, 0.11, 0.96), Color(0.36, 0.44, 0.36, 0.65))
@@ -493,7 +493,7 @@ func show_hit_feedback(did_hit: bool) -> void:
 	_crosshair.scale = Vector2(1.45, 1.45)
 	_crosshair_tween = create_tween()
 	_crosshair_tween.tween_property(_crosshair, "scale", Vector2.ONE, 0.15)
-	_crosshair_tween.parallel().tween_property(_crosshair, "modulate", Color.WHITE, 0.24)
+	_crosshair_tween.parallel().tween_property(_crosshair, "modulate", Color(1, 1, 1, 1), 0.24)
 
 
 func toggle_inventory() -> void:

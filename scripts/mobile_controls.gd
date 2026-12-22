@@ -88,4 +88,4 @@ func _button(center,label):
  var font=get_font("font")
  if font!=null:
   var size=font.get_string_size(label)
-  draw_string(font,center-Vector2(size.x*0.5,-5),label,Color.WHITE)
+  draw_string(font,center-Vector2(size.x*0.5,-5),label,Color(1, 1, 1, 1))
