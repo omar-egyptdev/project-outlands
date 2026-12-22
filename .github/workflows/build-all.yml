@@ -1,0 +1,19 @@
+name: Build all Project Outlands releases
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows EXE and ZIP builds
+    uses: ./.github/workflows/build-windows.yml
+
+  android:
+    name: Android APK and XAPK builds
+    uses: ./.github/workflows/build-android.yml
