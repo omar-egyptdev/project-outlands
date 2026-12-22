@@ -30,7 +30,7 @@ func _ready():
 	_spawn_player()
 	_spawn_hud()
 func _load_asset_meshes():
-	for asset_name in ["pine_tree","rock_deposit","fiber_bush","berry_bush","campfire","stone_axe","stone_pickaxe","wood_foundation","wood_wall","shore_stalker"]:
+	for asset_name in ["pine_tree","rock_deposit","fiber_bush","berry_bush","campfire","stone_axe","stone_pickaxe","stone_spear","wood_foundation","wood_wall","shore_stalker"]:
 		var mesh=load("res://assets/models/%s.obj" % asset_name)
 		if mesh == null:
 			push_error("Missing imported model asset: %s" % asset_name)

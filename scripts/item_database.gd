@@ -6,6 +6,7 @@ const ITEMS = {
  "fiber_rope":{"name":"Fiber Rope","description":"Twisted plant fibers for bindings.","category":"Material","max_stack":20},
  "stone_axe":{"name":"Stone Axe","description":"Primitive chopping tool. Durability: 45 hits.","category":"Tool","tool_type":"axe","max_stack":1,"max_durability":45},
  "stone_pickaxe":{"name":"Stone Pickaxe","description":"Primitive mining tool. Durability: 60 hits.","category":"Tool","tool_type":"pickaxe","max_stack":1,"max_durability":60},
+ "stone_spear":{"name":"Stone Spear","description":"A long-reach weapon for fighting island predators. Durability: 55 hits.","category":"Tool","tool_type":"spear","max_stack":1,"max_durability":55},
  "campfire_kit":{"name":"Campfire Kit","description":"Fuel and stones bundled together, ready to place.","category":"Deployable","max_stack":1},
  "wood_foundation_kit":{"name":"Wood Foundation Kit","description":"A 3-metre square wooden platform. Select and use on open terrain.","category":"Building","max_stack":1,"build_piece":"foundation"},
  "wood_wall_kit":{"name":"Wood Wall Kit","description":"A wooden wall panel that attaches to one side of a foundation.","category":"Building","max_stack":1,"build_piece":"wall"},

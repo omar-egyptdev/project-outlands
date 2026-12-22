@@ -390,6 +390,8 @@ func _process(delta):
   var tool_type = str(target.get("bonus_tool_type"))
   var equipped = str(_player.get_equipped_tool_type())
   var prompt = "[E] Gather " + target_name
+  if target.is_in_group("enemies"):
+   prompt = "[E] Attack Shore Stalker  /  %d of %d HP" % [int(target.get("health")), int(target.get("max_health"))]
   if target.is_in_group("campfires"):
    prompt = "[E] Add Wood / Check Fire"
   elif target.is_in_group("water_sources"):

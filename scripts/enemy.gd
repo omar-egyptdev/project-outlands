@@ -66,15 +66,25 @@ func interact(actor):
  if _dead or actor==null:
   return false
  var tool_type=str(actor.call("get_equipped_tool_type")) if actor.has_method("get_equipped_tool_type") else ""
+ var equipped_id=InventoryManager.get_selected_item_id()
  var damage=8.0
  if tool_type=="axe":
   damage=28.0
  elif tool_type=="pickaxe":
   damage=19.0
+ elif tool_type=="spear":
+  damage=38.0
+ var broke=false
+ if tool_type in ["axe","pickaxe","spear"]:
+  InventoryManager.damage_selected_item(1)
+  broke=InventoryManager.get_selected_item_id()!=equipped_id
  health=max(0.0,health-damage)
  AudioManager.play("enemy_hit",-4.0,rand_range(0.92,1.08))
  if actor.has_method("show_message"):
-  actor.call("show_message","Shore Stalker hit for %d damage. Health: %d/%d."%[int(damage),int(health),int(max_health)])
+  var message="Shore Stalker hit for %d damage. Health: %d/%d."%[int(damage),int(health),int(max_health)]
+  if broke:
+   message+=" Your weapon broke."
+  actor.call("show_message",message)
  if health<=0.0:
   _die(actor)
  return true

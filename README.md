@@ -17,6 +17,7 @@ The repository has Windows x86 and x86-64 export presets, Android ARMv7 and ARM6
 ## Current playable systems
 
 - Procedurally generated 3D island with grassy hills, sandy beach, ocean, sky and directional sunlight.
+- Craftable Stone Spear with a dedicated first-person model; melee hits damage enemies and consume weapon durability.
 - Custom low-poly OBJ models for pine trees, rocks, shrubs, hand tools, campfires, construction pieces and the Shore Stalker creature.
 - A hand-authored stylized texture atlas for bark, evergreen needles, rock, leaves, berries, lumber, sand and worked metal.
 - Original PCM WAV effects for chopping, mining, footsteps, item pickup, construction, campfire fuel, creature impacts and creature vocalization.

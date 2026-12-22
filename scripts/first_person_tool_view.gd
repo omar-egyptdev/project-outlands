@@ -1,9 +1,11 @@
 extends Spatial
 const AXE_ID="stone_axe"
 const PICKAXE_ID="stone_pickaxe"
+const SPEAR_ID="stone_spear"
 var _pivot=null
 var _axe=null
 var _pickaxe=null
+var _spear=null
 var _rest_position=Vector3.ZERO
 var _rest_rotation=Vector3.ZERO
 var _swing_time=-1.0
@@ -16,6 +18,7 @@ func _ready():
  _rest_rotation=_pivot.rotation
  _axe=_create_tool("stone_axe")
  _pickaxe=_create_tool("stone_pickaxe")
+ _spear=_create_tool("stone_spear")
  InventoryManager.connect("inventory_changed",self,"_refresh")
  InventoryManager.connect("selected_slot_changed",self,"_refresh")
  _refresh()
@@ -35,7 +38,8 @@ func _refresh():
  var selected=InventoryManager.get_selected_item_id()
  _axe.visible=selected==AXE_ID
  _pickaxe.visible=selected==PICKAXE_ID
- _pivot.visible=_axe.visible or _pickaxe.visible
+ _spear.visible=selected==SPEAR_ID
+ _pivot.visible=_axe.visible or _pickaxe.visible or _spear.visible
 func play_swing():
  if _pivot.visible:
   _swing_time=0.0

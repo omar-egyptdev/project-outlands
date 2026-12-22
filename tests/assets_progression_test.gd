@@ -3,6 +3,7 @@ extends Node
 func _ready():
     _test_models_and_texture()
     _test_sound_effects()
+    _test_spear_and_enemy_combat()
     _test_chapter_progression()
     print("All custom asset, audio and island progression tests passed.")
     get_tree().quit()
@@ -17,6 +18,7 @@ func _test_models_and_texture():
         "res://assets/models/campfire.obj",
         "res://assets/models/stone_axe.obj",
         "res://assets/models/stone_pickaxe.obj",
+        "res://assets/models/stone_spear.obj",
         "res://assets/models/wood_foundation.obj",
         "res://assets/models/wood_wall.obj",
         "res://assets/models/shore_stalker.obj"
@@ -29,6 +31,27 @@ func _test_sound_effects():
     var sound_ids = ["wood_hit", "stone_hit", "pickup", "footstep", "build_place", "fire_add", "enemy_hit", "enemy_growl"]
     for sound_id in sound_ids:
         assert(AudioManager.play(sound_id, -24.0, 1.0), "Could not play sound effect: " + sound_id)
+
+func _test_spear_and_enemy_combat():
+    ProgressionManager.reset_state()
+    InventoryManager.clear()
+    assert(InventoryManager.add_item("stone_spear", 1))
+    assert(InventoryManager.get_selected_item_definition().get("tool_type", "") == "spear")
+    var actor = Spatial.new()
+    actor.set_script(load("res://tests/test_actor.gd"))
+    add_child(actor)
+    var enemy = load("res://scripts/enemy.gd").new()
+    add_child(enemy)
+    assert(enemy.interact(actor))
+    assert(int(enemy.health) == 20)
+    assert(InventoryManager.get_selected_item_durability() == 54)
+    assert(enemy.interact(actor))
+    assert(enemy.is_queued_for_deletion())
+    assert(InventoryManager.get_selected_item_durability() == 53)
+    assert(InventoryManager.get_count("raw_meat") == 2)
+    assert(ProgressionManager.predators_defeated == 1)
+    actor.queue_free()
+    enemy.queue_free()
 
 func _test_chapter_progression():
     ProgressionManager.reset_state()
