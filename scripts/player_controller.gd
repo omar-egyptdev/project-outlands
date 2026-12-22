@@ -2,6 +2,8 @@ extends CharacterBody3D
 
 ## First-person controller shared by desktop and Android input.
 
+const TOOL_VIEW_SCRIPT: Script = preload("res://scripts/first_person_tool_view.gd")
+
 @export var walk_speed: float = 5.0
 @export var sprint_speed: float = 7.5
 @export var jump_velocity: float = 4.8
@@ -16,12 +18,17 @@ var _hud: CanvasLayer
 var _mobile_movement: Vector2 = Vector2.ZERO
 var _mobile_jump_requested: bool = false
 var _ui_locked: bool = false
+var _tool_view: Node3D
 
 
 func _ready() -> void:
 	if not DisplayServer.is_touchscreen_available():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_interaction_ray.add_exception(self)
+
+	_tool_view = TOOL_VIEW_SCRIPT.new() as Node3D
+	_tool_view.name = "FirstPersonToolView"
+	$Head/Camera3D.add_child(_tool_view)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -186,8 +193,15 @@ func _try_interact() -> void:
 
 	_interaction_ray.force_raycast_update()
 	var target := get_interaction_target()
+	var did_hit := false
+
+	if _tool_view != null:
+		_tool_view.call("play_swing")
 
 	if target != null and target.has_method("interact"):
-		target.call("interact", self)
+		did_hit = bool(target.call("interact", self))
 	else:
 		show_message("Nothing to gather here. Look for a tree, rock, or bush.")
+
+	if _hud != null:
+		_hud.call("show_hit_feedback", did_hit)

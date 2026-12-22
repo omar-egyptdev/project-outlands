@@ -29,17 +29,19 @@ const ITEMS: Dictionary = {
 	},
 	&"stone_axe": {
 		"name": "Stone Axe",
-		"description": "A primitive chopping tool. Select it in the hotbar to gather more wood from trees.",
+		"description": "A primitive chopping tool. Select it in the hotbar to gather more wood. Durability: 45 successful hits.",
 		"category": "Tool",
 		"tool_type": &"axe",
-		"max_stack": 1
+		"max_stack": 1,
+		"max_durability": 45
 	},
 	&"stone_pickaxe": {
 		"name": "Stone Pickaxe",
-		"description": "A primitive mining tool. Select it in the hotbar to gather more stone from deposits.",
+		"description": "A primitive mining tool. Select it in the hotbar to gather more stone. Durability: 60 successful hits.",
 		"category": "Tool",
 		"tool_type": &"pickaxe",
-		"max_stack": 1
+		"max_stack": 1,
+		"max_durability": 60
 	},
 	&"campfire_kit": {
 		"name": "Campfire Kit",

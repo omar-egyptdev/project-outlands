@@ -46,7 +46,7 @@ jobs:
             exit 1
           fi
 
-      - name: Run inventory, crafting, and gathering regression tests
+      - name: Run inventory, crafting, gathering, and durability regression tests
         shell: bash
         run: |
           set -o pipefail
@@ -55,7 +55,7 @@ jobs:
             echo "Gameplay regression tests reported an error." >&2
             exit 1
           fi
-          grep -q "All inventory, crafting, and gathering tests passed." "$RUNNER_TEMP/gameplay-tests.log"
+          grep -q "All inventory, crafting, gathering, and durability tests passed." "$RUNNER_TEMP/gameplay-tests.log"
 
       - name: Boot the main scene headlessly
         shell: bash

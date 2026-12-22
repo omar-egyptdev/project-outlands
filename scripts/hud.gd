@@ -10,6 +10,8 @@ var _inventory_label: Label
 var _prompt_label: Label
 var _message_label: Label
 var _mobile_controls: Control
+var _crosshair: Label
+var _crosshair_tween: Tween
 
 var _hotbar_buttons: Array[Button] = []
 var _equipped_label: Label
@@ -87,17 +89,18 @@ func _create_resource_counter(root: Control) -> void:
 
 
 func _create_crosshair(root: Control) -> void:
-	var crosshair := Label.new()
-	crosshair.text = "+"
-	crosshair.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.9))
-	crosshair.add_theme_font_size_override("font_size", 24)
-	crosshair.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	crosshair.offset_left = -8.0
-	crosshair.offset_top = -18.0
-	crosshair.offset_right = 8.0
-	crosshair.offset_bottom = 18.0
-	crosshair.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	root.add_child(crosshair)
+	_crosshair = Label.new()
+	_crosshair.text = "+"
+	_crosshair.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.9))
+	_crosshair.add_theme_font_size_override("font_size", 24)
+	_crosshair.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_crosshair.offset_left = -8.0
+	_crosshair.offset_top = -18.0
+	_crosshair.offset_right = 8.0
+	_crosshair.offset_bottom = 18.0
+	_crosshair.pivot_offset = Vector2(8.0, 18.0)
+	_crosshair.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	root.add_child(_crosshair)
 
 
 func _create_prompt(root: Control) -> void:
@@ -131,9 +134,9 @@ func _create_hotbar(root: Control) -> void:
 	var hotbar_panel := PanelContainer.new()
 	hotbar_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	hotbar_panel.offset_left = -254.0
-	hotbar_panel.offset_top = -96.0
+	hotbar_panel.offset_top = -106.0
 	hotbar_panel.offset_right = 254.0
-	hotbar_panel.offset_bottom = -16.0
+	hotbar_panel.offset_bottom = -12.0
 	hotbar_panel.add_theme_stylebox_override(
 		"panel",
 		_make_panel_style(Color(0.025, 0.04, 0.04, 0.86), Color(0.70, 0.78, 0.64, 0.52))
@@ -157,7 +160,7 @@ func _create_hotbar(root: Control) -> void:
 
 	for index in range(InventoryManager.HOTBAR_SLOT_COUNT):
 		var slot_button := Button.new()
-		slot_button.custom_minimum_size = Vector2(75.0, 48.0)
+		slot_button.custom_minimum_size = Vector2(75.0, 60.0)
 		slot_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		slot_button.toggle_mode = true
 		slot_button.add_theme_font_size_override("font_size", 11)
@@ -304,7 +307,7 @@ func _create_inventory(root: Control) -> void:
 	right_column.add_child(spacer)
 
 	var help := Label.new()
-	help.text = "Select a slot to inspect it. Items stack automatically."
+	help.text = "Tools lose one durability on each successful matching-tool hit. Broken tools disappear."
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	help.add_theme_color_override("font_color", Color(0.66, 0.73, 0.65))
 	help.add_theme_font_size_override("font_size", 12)
@@ -475,6 +478,24 @@ func show_message(message: String) -> void:
 	_message_time = 2.8
 
 
+func show_hit_feedback(did_hit: bool) -> void:
+	if _crosshair == null:
+		return
+
+	if _crosshair_tween != null and _crosshair_tween.is_running():
+		_crosshair_tween.kill()
+
+	_crosshair.modulate = (
+		Color(0.62, 1.0, 0.48, 1.0)
+		if did_hit
+		else Color(1.0, 0.68, 0.48, 1.0)
+	)
+	_crosshair.scale = Vector2(1.45, 1.45)
+	_crosshair_tween = create_tween()
+	_crosshair_tween.tween_property(_crosshair, "scale", Vector2.ONE, 0.15)
+	_crosshair_tween.parallel().tween_property(_crosshair, "modulate", Color.WHITE, 0.24)
+
+
 func toggle_inventory() -> void:
 	if _active_panel == &"inventory":
 		_set_active_panel(&"")
@@ -535,7 +556,12 @@ func _refresh_inventory() -> void:
 				var definition := InventoryManager.get_item_definition(item_id)
 				var item_name: String = str(definition.get("name", String(item_id)))
 				var count := int(slot.get("count", 0))
-				button.text = "%s\n×%d" % [item_name, count]
+				var max_durability := int(definition.get("max_durability", 0))
+				if max_durability > 0:
+					var durability := int(slot.get("durability", max_durability))
+					button.text = "%s\n%d/%d" % [item_name, durability, max_durability]
+				else:
+					button.text = "%s\n×%d" % [item_name, count]
 				button.tooltip_text = str(definition.get("description", item_name))
 			button.button_pressed = index == InventoryManager.selected_slot_index
 
@@ -563,7 +589,18 @@ func _refresh_hotbar() -> void:
 			var short_name := item_name
 			if definition.has("tool_type"):
 				short_name = item_name.replace("Stone ", "")
-			button.text = "%d\n%s\n×%d" % [index + 1, short_name, count]
+
+			var max_durability := int(definition.get("max_durability", 0))
+			if max_durability > 0:
+				var durability := int(slot.get("durability", max_durability))
+				button.text = "%d\n%s\n%d/%d" % [
+					index + 1,
+					short_name,
+					durability,
+					max_durability
+				]
+			else:
+				button.text = "%d\n%s\n×%d" % [index + 1, short_name, count]
 			button.tooltip_text = str(definition.get("description", item_name))
 
 		button.button_pressed = index == InventoryManager.selected_slot_index
@@ -572,7 +609,13 @@ func _refresh_hotbar() -> void:
 	var equipped_name := str(equipped_definition.get("name", "Empty"))
 	var tool_type := StringName(equipped_definition.get("tool_type", &""))
 	if tool_type != &"":
-		_equipped_label.text = "EQUIPPED  /  " + equipped_name.to_upper()
+		var equipped_durability := InventoryManager.get_selected_item_durability()
+		var maximum := InventoryManager.get_selected_item_max_durability()
+		_equipped_label.text = "EQUIPPED  /  %s  /  %d/%d DURABILITY" % [
+			equipped_name.to_upper(),
+			equipped_durability,
+			maximum
+		]
 	else:
 		_equipped_label.text = "HOTBAR  /  " + equipped_name.to_upper()
 
@@ -635,7 +678,13 @@ func _update_selected_details() -> void:
 
 	var item_id: StringName = slot.get("item_id", &"")
 	var definition := InventoryManager.get_item_definition(item_id)
+	var count := int(slot.get("count", 0))
+	var max_durability := int(definition.get("max_durability", 0))
 	_detail_name.text = str(definition.get("name", String(item_id)))
-	_detail_count.text = "Quantity: %d" % int(slot.get("count", 0))
+	if max_durability > 0:
+		var durability := int(slot.get("durability", max_durability))
+		_detail_count.text = "Durability: %d / %d" % [durability, max_durability]
+	else:
+		_detail_count.text = "Quantity: %d" % count
 	_detail_category.text = str(definition.get("category", "Item"))
 	_detail_description.text = str(definition.get("description", "No description available."))

@@ -84,6 +84,7 @@ project-outlands/
 │   ├── main.tscn
 │   └── player.tscn
 ├── scripts/
+│   ├── first_person_tool_view.gd
 │   ├── crafting_manager.gd
 │   ├── harvestable.gd
 │   ├── hud.gd

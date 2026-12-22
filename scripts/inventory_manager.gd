@@ -1,6 +1,6 @@
 extends Node
 
-## A fixed 24-slot inventory with stack limits and a six-slot quick-access hotbar.
+## A fixed 24-slot inventory with stack limits, a six-slot hotbar, and durable tools.
 
 signal inventory_changed
 signal selected_slot_changed(index: int)
@@ -79,6 +79,17 @@ func _can_add_to_slots(slots: Array[Dictionary], item_id: StringName, amount: in
 	return available_space >= amount
 
 
+func _make_item_slot(item_id: StringName, count: int) -> Dictionary:
+	var slot := {
+		"item_id": item_id,
+		"count": count
+	}
+	var max_durability := int(ItemDatabase.get_definition(item_id).get("max_durability", 0))
+	if max_durability > 0:
+		slot["durability"] = max_durability
+	return slot
+
+
 func add_item(item_id: StringName, amount: int = 1) -> bool:
 	# Adding is atomic: a harvest never silently destroys part of its yield.
 	if not can_add_item(item_id, amount):
@@ -103,7 +114,7 @@ func add_item(item_id: StringName, amount: int = 1) -> bool:
 		_slots[index] = slot
 		remaining -= added
 
-	# Then use empty slots.
+	# Then use empty slots. Every durable tool receives its own full condition.
 	for index in range(_slots.size()):
 		if remaining <= 0:
 			break
@@ -112,10 +123,7 @@ func add_item(item_id: StringName, amount: int = 1) -> bool:
 			continue
 
 		var added := mini(remaining, max_stack)
-		_slots[index] = {
-			"item_id": item_id,
-			"count": added
-		}
+		_slots[index] = _make_item_slot(item_id, added)
 		remaining -= added
 
 	inventory_changed.emit()
@@ -149,6 +157,50 @@ func remove_item(item_id: StringName, amount: int = 1) -> bool:
 
 	inventory_changed.emit()
 	return true
+
+
+func damage_selected_item(amount: int = 1) -> bool:
+	if amount <= 0:
+		return false
+
+	var slot := get_selected_slot()
+	if slot.is_empty():
+		return false
+
+	var item_id: StringName = slot.get("item_id", &"")
+	var max_durability := int(ItemDatabase.get_definition(item_id).get("max_durability", 0))
+	if max_durability <= 0:
+		return false
+
+	var current_durability := int(slot.get("durability", max_durability))
+	var remaining_durability := current_durability - amount
+
+	if remaining_durability <= 0:
+		_slots[selected_slot_index] = {}
+	else:
+		slot["durability"] = remaining_durability
+		_slots[selected_slot_index] = slot
+
+	inventory_changed.emit()
+	return true
+
+
+func get_selected_item_durability() -> int:
+	var slot := get_selected_slot()
+	if slot.is_empty():
+		return -1
+
+	var item_id: StringName = slot.get("item_id", &"")
+	var max_durability := int(ItemDatabase.get_definition(item_id).get("max_durability", 0))
+	if max_durability <= 0:
+		return -1
+
+	return int(slot.get("durability", max_durability))
+
+
+func get_selected_item_max_durability() -> int:
+	var item_id := get_selected_item_id()
+	return int(ItemDatabase.get_definition(item_id).get("max_durability", 0))
 
 
 func has_item(item_id: StringName, amount: int = 1) -> bool:
