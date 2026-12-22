@@ -11,8 +11,10 @@ The repository now contains a real, procedural 3D prototype:
 - A generated island with a grassy interior, sandy shoreline, surrounding ocean, sky, and directional sunlight.
 - A first-person CharacterBody3D controller with mouse look, WASD movement, jumping, sprinting, gravity, and collision.
 - Resource gathering for wood, stone, and fiber.
-- A shared inventory manager and live resource counter.
-- A touch HUD with a virtual movement stick, camera drag, jump, and use buttons on touchscreen devices.
+- A data-driven item database for wood, stone, and plant fiber.
+- A 24-slot inventory with stack limits, atomic add/remove operations, selected-slot details, and a dedicated inventory screen.
+- Gathering checks inventory capacity first, so resources are never silently lost when the inventory is full.
+- A touch HUD with a virtual movement stick, camera drag, jump, use, and inventory controls on touchscreen devices.
 - The Compatibility renderer, selected to keep the rendering path suitable for a wide range of Android hardware.
 
 This is the foundation, not the finished game. Crafting, construction, hunger/thirst, wildlife, caves, saving, and progression are planned systems and are **not implemented yet**.
