@@ -70,8 +70,9 @@ func _create_pickaxe_model(parent: Node3D) -> void:
 	pick_head.size = Vector3(0.42, 0.105, 0.13)
 	_add_mesh(parent, pick_head, Color(0.42, 0.47, 0.46), Vector3(0.0, 0.29, 0.0))
 
-	var left_tip := ConeMesh.new()
-	left_tip.radius = 0.068
+	var left_tip := CylinderMesh.new()
+	left_tip.top_radius = 0.0
+	left_tip.bottom_radius = 0.068
 	left_tip.height = 0.20
 	left_tip.radial_segments = 5
 	_add_mesh(
@@ -82,8 +83,9 @@ func _create_pickaxe_model(parent: Node3D) -> void:
 		Vector3(0.0, 0.0, -90.0)
 	)
 
-	var right_tip := ConeMesh.new()
-	right_tip.radius = 0.068
+	var right_tip := CylinderMesh.new()
+	right_tip.top_radius = 0.0
+	right_tip.bottom_radius = 0.068
 	right_tip.height = 0.20
 	right_tip.radial_segments = 5
 	_add_mesh(
