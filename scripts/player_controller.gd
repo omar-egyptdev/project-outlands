@@ -15,7 +15,7 @@ var _pitch: float = 0.0
 var _hud: CanvasLayer
 var _mobile_movement: Vector2 = Vector2.ZERO
 var _mobile_jump_requested: bool = false
-var _inventory_open: bool = false
+var _ui_locked: bool = false
 
 
 func _ready() -> void:
@@ -26,8 +26,8 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
-		if _inventory_open and _hud != null:
-			_hud.call("set_inventory_visible", false)
+		if _ui_locked and _hud != null:
+			_hud.call("close_active_panel")
 		elif not DisplayServer.is_touchscreen_available():
 			Input.mouse_mode = (
 				Input.MOUSE_MODE_VISIBLE
@@ -42,7 +42,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 
-	if _inventory_open:
+	if event.is_action_pressed("crafting") and _hud != null:
+		_hud.call("toggle_crafting")
+		get_viewport().set_input_as_handled()
+		return
+
+	if _ui_locked:
 		return
 
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -56,7 +61,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _inventory_open:
+	if _ui_locked:
 		velocity.x = 0.0
 		velocity.z = 0.0
 		if not is_on_floor():
@@ -102,12 +107,12 @@ func set_hud(hud: CanvasLayer) -> void:
 	_hud = hud
 
 
-func set_inventory_open(is_open: bool) -> void:
-	_inventory_open = is_open
+func set_ui_locked(is_locked: bool) -> void:
+	_ui_locked = is_locked
 	_mobile_movement = Vector2.ZERO
 	_mobile_jump_requested = false
 
-	if is_open:
+	if is_locked:
 		velocity.x = 0.0
 		velocity.z = 0.0
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -115,12 +120,12 @@ func set_inventory_open(is_open: bool) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-func is_inventory_open() -> bool:
-	return _inventory_open
+func is_ui_locked() -> bool:
+	return _ui_locked
 
 
 func get_interaction_target() -> Node:
-	if _inventory_open:
+	if _ui_locked:
 		return null
 	if _interaction_ray.is_colliding():
 		return _interaction_ray.get_collider() as Node
@@ -133,12 +138,12 @@ func show_message(message: String) -> void:
 
 
 func set_mobile_movement(direction: Vector2) -> void:
-	if not _inventory_open:
+	if not _ui_locked:
 		_mobile_movement = direction.limit_length(1.0)
 
 
 func apply_mobile_look(delta: Vector2) -> void:
-	if _inventory_open:
+	if _ui_locked:
 		return
 	rotate_y(-delta.x * 0.004)
 	_pitch = clampf(_pitch - delta.y * 0.004, -1.48, 1.48)
@@ -146,17 +151,17 @@ func apply_mobile_look(delta: Vector2) -> void:
 
 
 func request_mobile_jump() -> void:
-	if not _inventory_open:
+	if not _ui_locked:
 		_mobile_jump_requested = true
 
 
 func request_mobile_interact() -> void:
-	if not _inventory_open:
+	if not _ui_locked:
 		_try_interact()
 
 
 func _try_interact() -> void:
-	if _inventory_open:
+	if _ui_locked:
 		return
 
 	_interaction_ray.force_raycast_update()
