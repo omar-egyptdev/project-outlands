@@ -70,7 +70,7 @@ func _terrain():
     surface.add_vertex(p)
  surface.generate_normals()
  var mesh=surface.commit()
- var mat=_material(Color.WHITE)
+ var mat=_material(Color(1, 1, 1, 1))
  mat.vertex_color_use_as_albedo=true
  mesh.surface_set_material(0,mat)
  var instance=MeshInstance.new()
