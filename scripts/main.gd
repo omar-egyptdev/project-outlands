@@ -66,7 +66,7 @@ func _terrain():
 			var radial=Vector2((x0+x1)*0.5,(z0+z1)*0.5).length()/RADIUS
 			var color=_terrain_color(radial)
 			for p in [p00,p01,p10,p10,p01,p11]:
-				surface.set_color(color)
+				surface.add_color(color)
 				surface.add_vertex(p)
 	surface.generate_normals()
 	var mesh=surface.commit()
