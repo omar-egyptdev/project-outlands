@@ -127,6 +127,8 @@ func import_state(data):
  campfires_placed=int(data["campfires_placed"])
  foundations_placed=int(data["foundations_placed"])
  walls_placed=int(data["walls_placed"])
+ roofs_placed=int(data.get("roofs_placed",0))
+ doors_placed=int(data.get("doors_placed",0))
  predators_defeated=int(data["predators_defeated"])
  chapter=int(data["chapter"])
  emit_signal("objective_changed",chapter,"Progress restored",get_current_objective())

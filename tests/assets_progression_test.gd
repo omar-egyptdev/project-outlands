@@ -122,3 +122,4 @@ func _test_chapter_progression():
     ProgressionManager.reset_state()
     assert(ProgressionManager.import_state(saved))
     assert(ProgressionManager.chapter == 6)
+    assert(ProgressionManager.roofs_placed == 1 and ProgressionManager.doors_placed == 1)
