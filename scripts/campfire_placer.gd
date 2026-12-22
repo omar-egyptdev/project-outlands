@@ -27,6 +27,8 @@ func place_at(parent, world_position, actor):
     var campfire = CAMPFIRE_SCRIPT.new()
     campfire.translation = world_position + Vector3(0.0, 0.035, 0.0)
     parent.add_child(campfire)
+    ProgressionManager.record_structure("campfire")
+    AudioManager.play("build_place", -4.0, rand_range(0.94, 1.06))
 
     if actor.has_method("show_message"):
         actor.call("show_message", "Campfire placed. Add Wood to keep it burning.")

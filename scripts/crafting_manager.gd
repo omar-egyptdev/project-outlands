@@ -27,4 +27,5 @@ func craft(recipe_id):
   push_error("Validated craft could not add result.")
   return false
  emit_signal("crafted", recipe_id, result, amount)
+ ProgressionManager.record_craft(recipe_id, result, amount)
  return true

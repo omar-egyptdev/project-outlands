@@ -23,6 +23,7 @@ func save_game(player, path = SAVE_PATH, world_root = null):
         "player_position": _vector_to_array(player.global_transform.origin),
         "inventory": InventoryManager.export_state(),
         "survival": player.get_survival_state(),
+        "progression": ProgressionManager.export_state(),
         "objects": _collect_world_objects(root)
     }
     var file = File.new()
@@ -59,6 +60,8 @@ func load_game(player, path = SAVE_PATH, world_root = null):
         return _fail("Saved inventory is invalid.")
     if not player.has_method("validate_survival_state") or not player.validate_survival_state(data.get("survival", null)):
         return _fail("Saved survival state is invalid.")
+    if data.has("progression") and not ProgressionManager.validate_state(data["progression"]):
+        return _fail("Saved progression state is invalid.")
     var objects = data.get("objects", null)
     if not _validate_objects(objects):
         return _fail("Saved world objects are invalid.")
@@ -71,6 +74,10 @@ func load_game(player, path = SAVE_PATH, world_root = null):
         return _fail("Could not restore inventory.")
     if not player.set_survival_state(data["survival"]):
         return _fail("Could not restore survival values.")
+    if data.has("progression"):
+        ProgressionManager.import_state(data["progression"])
+    else:
+        ProgressionManager.reset_state()
     player.global_transform.origin = _array_to_vector(data["player_position"])
     if player.has_method("reset_after_load"):
         player.reset_after_load()

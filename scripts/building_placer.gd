@@ -48,6 +48,7 @@ func place_foundation(parent, world_position, actor):
     foundation.add_child(collision)
 
     parent.add_child(foundation)
+    ProgressionManager.record_structure("foundation")
     AudioManager.play("build_place", -4.0, rand_range(0.94, 1.06))
     _message(actor, "Wood foundation placed.")
     return foundation
@@ -112,6 +113,7 @@ func place_wall(foundation, world_position, actor):
     wall.add_child(collision)
 
     foundation.add_child(wall)
+    ProgressionManager.record_structure("wall")
     AudioManager.play("build_place", -4.0, rand_range(0.94, 1.06))
     _message(actor, "Wood wall attached to the foundation.")
     return wall

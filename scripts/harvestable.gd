@@ -24,6 +24,7 @@ func interact(actor):
  if not InventoryManager.add_item(item_id, amount):
   return false
  _uses_remaining -= 1
+ ProgressionManager.record_gather(item_id, amount)
  if item_id == "wood":
   AudioManager.play("wood_hit", -4.0, rand_range(0.94, 1.08))
  elif item_id == "stone":

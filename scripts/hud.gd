@@ -26,6 +26,7 @@ var _message_time = 0.0
 var _feedback_time = 0.0
 var _feedback_color = Color(1, 1, 1, 1)
 var _pause_overlay = null
+var _objective_label = null
 
 func _ready():
  pause_mode = Node.PAUSE_MODE_PROCESS
@@ -36,6 +37,7 @@ func _ready():
  add_child(_root)
  _create_resource_counter()
  _create_crosshair()
+ ProgressionManager.connect("objective_changed", self, "_on_objective_changed")
  _create_prompt()
  _create_message()
  _mobile_controls = MOBILE_CONTROLS_SCRIPT.new()
@@ -130,7 +132,7 @@ func _make_label(value, font_size, color):
 func _create_resource_counter():
  var panel = PanelContainer.new()
  panel.rect_position = Vector2(18, 18)
- panel.rect_min_size = Vector2(420, 112)
+ panel.rect_min_size = Vector2(470, 142)
  _root.add_child(panel)
  var column = VBoxContainer.new()
  panel.add_child(column)
@@ -139,6 +141,9 @@ func _create_resource_counter():
  column.add_child(_inventory_label)
  _survival_label = _make_label("", 13, Color(0.86, 0.91, 0.78))
  column.add_child(_survival_label)
+ _objective_label = _make_label(ProgressionManager.get_current_objective(), 12, Color(0.78, 0.82, 0.67))
+ _objective_label.autowrap = true
+ column.add_child(_objective_label)
 
 func _create_crosshair():
  _crosshair = _make_label("+", 24, Color(1, 1, 1, 0.9))
@@ -379,8 +384,8 @@ func _process(delta):
  elif target != null and target.is_in_group("foundations") and build_piece == "wall":
   _prompt_label.text = "[E] Attach Wood Wall"
  elif target != null and target.has_method("interact"):
-  var target_name = str(target.get("display_name"))
-  if target_name == "":
+  var target_name = "Shore Stalker" if target.is_in_group("enemies") else str(target.get("display_name"))
+  if target_name == "Null" or target_name == "":
    target_name = "Campfire"
   var tool_type = str(target.get("bonus_tool_type"))
   var equipped = str(_player.get_equipped_tool_type())
@@ -397,6 +402,11 @@ func _process(delta):
   _prompt_label.text = prompt
  else:
   _prompt_label.text = ""
+
+func _on_objective_changed(_chapter, title, description):
+ if _objective_label != null:
+  _objective_label.text = title.to_upper() + "\\n" + description
+ show_message("New objective: " + title)
 
 func show_message(message):
  _message_label.text = message

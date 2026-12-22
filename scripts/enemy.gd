@@ -80,6 +80,7 @@ func interact(actor):
  return true
 func _die(actor):
  _dead=true
+ ProgressionManager.record_predator_defeated()
  AudioManager.play("enemy_hit",-2.0,0.78)
  if InventoryManager.can_add_item("raw_meat",2):
   InventoryManager.add_item("raw_meat",2)
