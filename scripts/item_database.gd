@@ -20,6 +20,30 @@ const ITEMS: Dictionary = {
 		"description": "Strong strands taken from wild plants. Used for bindings, simple tools, and crafting.",
 		"category": "Material",
 		"max_stack": 99
+	},
+	&"fiber_rope": {
+		"name": "Fiber Rope",
+		"description": "Twisted plant fibers. A binding material used in primitive crafting.",
+		"category": "Material",
+		"max_stack": 20
+	},
+	&"stone_axe": {
+		"name": "Stone Axe",
+		"description": "A crude hand tool for chopping timber. Its harvesting bonus will be implemented with tool use.",
+		"category": "Tool",
+		"max_stack": 1
+	},
+	&"stone_pickaxe": {
+		"name": "Stone Pickaxe",
+		"description": "A primitive mining tool. Its mining behavior will be implemented with tool use.",
+		"category": "Tool",
+		"max_stack": 1
+	},
+	&"campfire_kit": {
+		"name": "Campfire Kit",
+		"description": "Fuel and stones bundled together, ready to place as a campfire.",
+		"category": "Deployable",
+		"max_stack": 1
 	}
 }
 
