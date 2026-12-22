@@ -2,42 +2,44 @@
 
 **Explore. Gather. Craft. Build. Survive.**
 
-Project Outlands is a low-poly, first-person 3D survival adventure built with **Godot 4.8 and GDScript**. Android is the primary target, with desktop controls for development and testing.
+Project Outlands is a low-poly first-person 3D survival game built with **Godot 3.6.3 Standard and GLES2**. GLES2 uses OpenGL ES 2.0 and the desktop backend supports old OpenGL 2.1-class hardware. The project targets low-end Windows computers and Android devices.
 
-## Current build: playable systems prototype
+## Platform targets
 
-The repository contains a procedural 3D island prototype and the following implemented gameplay systems:
+| Platform | 32-bit | 64-bit |
+|---|---|---|
+| Windows | x86 executable | x86-64 executable |
+| Android ARM | armeabi-v7a APK | arm64-v8a APK |
+| Android Intel | x86 APK | x86_64 APK |
 
-- A generated island with a grassy interior, sandy shoreline, surrounding ocean, sky, and directional sunlight.
-- A first-person CharacterBody3D controller with mouse look, WASD movement, jumping, sprinting, gravity, and collision.
-- Resource gathering for wood, stone, and fiber.
-- Trees and stone deposits take three harvest hits. Bare hands collect the base yield; the matching tool triples the yield.
-- A data-driven item database for gathered materials, tools, and deployable kits.
-- A six-slot hotbar, selectable with number keys 1–6 or by tapping its slots.
-- Procedural low-poly first-person Stone Axe and Stone Pickaxe models with animated swings and crosshair hit feedback.
-- Tool durability shown in the hotbar and inventory, one durability spent per successful matching-tool hit, and tool breakage at zero.
-- A 24-slot inventory with stack limits, atomic add/remove operations, selected-slot details, and a dedicated inventory screen.
-- A data-driven field-crafting system with fiber rope, stone axe, stone pickaxe, and campfire kit recipes.
-- Crafting validates all ingredients and output capacity before consuming materials, including when consumed ingredients free the output slot.
-- Gathering checks inventory capacity first, so resources are never silently lost when the inventory is full.
-- A touch HUD with a virtual movement stick, camera drag, jump, use, inventory, and crafting controls on touchscreen devices.
-- The Compatibility renderer, selected to keep the rendering path suitable for a wide range of Android hardware.
+The repository has Windows x86 and x86-64 export presets, Android ARMv7 and ARM64 presets, plus an Android Universal preset for all four Android ABIs. The universal APK requires custom templates containing all four architectures.
 
-The stone axe and pickaxe have procedural first-person models and animated swings. Successful matching-tool hits improve resource yields and consume one durability. The Stone Axe lasts 45 successful hits and the Stone Pickaxe lasts 60; condition is displayed in the hotbar and inventory, and a tool breaks at zero. Campfire placement, building, hunger/thirst, wildlife, caves, saving, and progression are not implemented yet.
+## Current playable systems
 
-## Engine
+- Procedurally generated 3D island with grassy hills, sandy beach, ocean, sky and directional sunlight.
+- First-person KinematicBody controller with mouse look, WASD movement, jump, sprint, gravity and collision.
+- Resource gathering for wood, stone and plant fiber.
+- Three-hit trees and stone deposits. Matching tools triple the yield.
+- Six-slot hotbar, number keys 1–6, and touchscreen quick slots.
+- Procedural low-poly first-person Stone Axe and Stone Pickaxe models with swing animation and crosshair hit feedback.
+- Tool durability: 45 axe hits, 60 pickaxe hits. Durability appears in the hotbar and inventory. Matching-tool hits spend one point; tools break at zero.
+- 24-slot inventory with 99-item material stacks, atomic add/remove, and item details.
+- Field recipes for Fiber Rope, Stone Axe, Stone Pickaxe and Campfire Kit.
+- Crafting validates ingredient costs and output space before consuming materials.
+- Touch joystick, camera drag, jump, use, inventory and crafting.
+- GLES2-compatible 3D materials and mesh primitives.
 
-Use the official **Godot 4.8 Standard** editor/runtime (not the .NET build). The project uses GDScript and does not need C#.
+Campfire placement, building, hunger/thirst, wildlife, caves, saving and progression remain future gameplay milestones. The project is a playable systems prototype, not a finished commercial game.
 
-Official downloads: <https://godotengine.org/download/>
+## Engine setup
 
-## Run on a desktop
+Install **Godot 3.6.3 Standard**, not the .NET edition. Do not open and save this project using Godot 4: the scene and project files use Godot 3 format.
 
-1. Install Godot 4.8 Standard.
-2. Clone this repository or open the project folder in Godot.
-3. Import and run the project. The main scene is `res://scenes/main.tscn`.
+Official download: https://godotengine.org/download/archive/3.6.3-stable/
 
-### Desktop controls
+GLES2 is configured in `project.godot`. This is still a 3D game with real meshes, a 3D camera, lighting and physics.
+
+## Controls
 
 | Action | Control |
 |---|---|
@@ -45,47 +47,80 @@ Official downloads: <https://godotengine.org/download/>
 | Look | Mouse |
 | Jump | Space |
 | Sprint | Shift |
-| Gather resource | E |
-| Hotbar selection | 1–6 |
+| Gather | E |
+| Hotbar | 1–6 |
 | Inventory | Tab |
-| Field crafting | C |
+| Crafting | C |
 | Release/capture mouse | Escape |
 
-Look directly at a tree, rock, or bush and press **E** to gather its resource. Select the Stone Axe before chopping trees, or the Stone Pickaxe before mining stone deposits, to receive the improved yield. Both tools can be crafted from the field-crafting screen.
+Look at a tree, rock or bush and press E. Equip the Stone Axe for extra wood or the Stone Pickaxe for extra stone.
 
-## Codespaces
+## Exporting Windows builds
 
-Codespaces is a cloud development environment. It can run Godot headlessly for import and project checks, but it does not provide a normal desktop window for playing the 3D scene inside the browser editor.
+Open **Project → Export** in Godot 3.6.3. The project includes:
+- `Windows x86_64`
+- `Windows x86`
 
-For the current x86_64 Codespace, install the official Godot 4.8 Linux binary. Validate the project with:
+Install Godot 3.6.3 export templates in **Editor → Manage Export Templates**. On Linux, both Windows architectures can be exported using those templates. Windows exports produce an executable and a separate PCK file; keep both in the same directory.
+
+## Exporting Android APKs
+
+Godot 3.6.3's standard Android build includes ARMv7 and ARM64. To include Intel x86 and x86-64 too, compile custom templates from source.
+
+Requirements:
+- JDK 17
+- Android SDK
+- Android NDK r23c, version 23.2.8568313
+- Python 3 and SCons
+- Git and Gradle (Gradle wrapper is included in the Godot source)
+
+Example on Linux/Codespaces:
 
 ```bash
-godot --version
-godot --headless --editor --path . --quit
-godot --headless --path . res://tests/inventory_test.tscn
-godot --headless --path . --quit-after 5
+export ANDROID_SDK_ROOT="$HOME/Android/Sdk"
+./scripts/build_android_templates.sh
 ```
 
-For interactive 3D testing, open the project in the Godot desktop editor on a computer with a supported graphics driver.
+The script builds release and debug templates for ARMv7, ARM64, x86 and x86-64, then packages the four ABIs into Godot Android templates at `build/android/android_release.apk` and `build/android/android_debug.apk`.
 
-## Android direction
+The available APK presets are:
+- `Android ARMv7 32-bit`
+- `Android ARM64 64-bit`
+- `Android Universal (ARM and Intel)`
 
-The project is designed around the Godot Compatibility renderer and touch-friendly controls. The intended Android deliverables are:
+Export with the presets in **Project → Export**. You can also export the two Windows builds and all Android presets using:
 
-- **ARM64:** `arm64-v8a`
-- **x86-64:** `x86_64`
+```bash
+./scripts/export_all.sh
+```
 
-Android export presets, SDK configuration, signing, and automated APK publishing will be added once the gameplay foundation is validated. Do not commit signing keystores, passwords, or other private credentials.
+Android export requires configuring the SDK path, debug keystore and signing settings in Godot Editor Settings. Do not commit private release keystores or passwords. A Play Store release needs a private release keystore; the project does not contain signing credentials.
+
+## Automated validation
+
+GitHub Actions installs Godot 3.6.3 and runs:
+1. Project import and script parsing.
+2. Inventory, crafting, gathering and durability regression tests.
+3. A headless boot of the 3D island scene.
+
+This verifies code and startup, not visual appearance, GPU compatibility on every device, actual performance, or store signing. Interactive testing is still required on a Windows PC and Android devices.
+
+## Development with Codespaces
+
+Codespaces can run the Godot headless validation and compile Android templates when the required SDK/NDK packages are installed. It does not provide a normal desktop window for interactive 3D play. For visual testing, use the Godot 3.6.3 desktop editor on a target computer.
 
 ## Project structure
 
 ```
 project-outlands/
 ├── project.godot
+├── export_presets.cfg
 ├── scenes/
 │   ├── main.tscn
 │   └── player.tscn
 ├── scripts/
+│   ├── build_android_templates.sh
+│   ├── export_all.sh
 │   ├── first_person_tool_view.gd
 │   ├── crafting_manager.gd
 │   ├── harvestable.gd
@@ -101,10 +136,3 @@ project-outlands/
     ├── test_actor.gd
     └── test_inventory_manager.gd
 ```
-
-The island and its low-poly resource props are generated by code at runtime, so the initial prototype does not depend on placeholder or externally downloaded art assets.
-
-
-## Tool condition
-
-Select the Stone Axe or Stone Pickaxe in a hotbar slot to equip its first-person model. Press E or the touchscreen USE control to swing at a resource within reach. A successful hit with the matching tool grants the improved yield and spends one durability. The axe has 45 durability; the pickaxe has 60. Current condition appears in the hotbar and selected-item details. When it reaches zero, the tool breaks and its hotbar slot becomes empty. Bare-hand harvesting and wrong-tool hits do not consume durability.

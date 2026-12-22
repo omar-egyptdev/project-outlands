@@ -1,14 +1,15 @@
-# Godot editor cache and generated metadata
+# Godot editor/import cache
 .godot/
+.import/
 
-# Exported builds
-/export/
-/build/
+# Exported builds and locally compiled templates
+build/
+export/
 *.apk
 *.aab
 *.pck
 
-# Local signing material — never commit Android keystores or passwords
+# Never commit Android signing material or credentials
 *.keystore
 *.jks
 .env

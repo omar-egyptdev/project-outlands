@@ -1,207 +1,138 @@
-extends CharacterBody3D
-
-## First-person controller shared by desktop and Android input.
-
-const TOOL_VIEW_SCRIPT: Script = preload("res://scripts/first_person_tool_view.gd")
-
-@export var walk_speed: float = 5.0
-@export var sprint_speed: float = 7.5
-@export var jump_velocity: float = 4.8
-@export var acceleration: float = 18.0
-@export var mouse_sensitivity: float = 0.0022
-
-@onready var _head: Node3D = $Head
-@onready var _interaction_ray: RayCast3D = $Head/Camera3D/InteractionRay
-
-var _pitch: float = 0.0
-var _hud: CanvasLayer
-var _mobile_movement: Vector2 = Vector2.ZERO
-var _mobile_jump_requested: bool = false
-var _ui_locked: bool = false
-var _tool_view: Node3D
-
-
-func _ready() -> void:
-	if not DisplayServer.is_touchscreen_available():
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	_interaction_ray.add_exception(self)
-
-	_tool_view = TOOL_VIEW_SCRIPT.new() as Node3D
-	_tool_view.name = "FirstPersonToolView"
-	$Head/Camera3D.add_child(_tool_view)
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
-		if _ui_locked and _hud != null:
-			_hud.call("close_active_panel")
-		elif not DisplayServer.is_touchscreen_available():
-			Input.mouse_mode = (
-				Input.MOUSE_MODE_VISIBLE
-				if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-				else Input.MOUSE_MODE_CAPTURED
-			)
-		get_viewport().set_input_as_handled()
-		return
-
-	if event.is_action_pressed("inventory") and _hud != null:
-		_hud.call("toggle_inventory")
-		get_viewport().set_input_as_handled()
-		return
-
-	if event.is_action_pressed("crafting") and _hud != null:
-		_hud.call("toggle_crafting")
-		get_viewport().set_input_as_handled()
-		return
-
-	if _ui_locked:
-		return
-
-	for index in range(InventoryManager.HOTBAR_SLOT_COUNT):
-		if event.is_action_pressed("hotbar_%d" % (index + 1)):
-			InventoryManager.select_hotbar_slot(index)
-			get_viewport().set_input_as_handled()
-			return
-
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		rotate_y(-event.relative.x * mouse_sensitivity)
-		_pitch = clampf(_pitch - event.relative.y * mouse_sensitivity, -1.48, 1.48)
-		_head.rotation.x = _pitch
-
-	if event.is_action_pressed("interact"):
-		_try_interact()
-		get_viewport().set_input_as_handled()
-
-
-func _physics_process(delta: float) -> void:
-	if _ui_locked:
-		velocity.x = 0.0
-		velocity.z = 0.0
-		if not is_on_floor():
-			velocity.y -= float(ProjectSettings.get_setting("physics/3d/default_gravity")) * delta
-		else:
-			velocity.y = 0.0
-		move_and_slide()
-		return
-
-	var input_vector := Input.get_vector(
-		"move_left",
-		"move_right",
-		"move_forward",
-		"move_back"
-	)
-
-	if _mobile_movement.length() > 0.05:
-		input_vector = _mobile_movement
-
-	var movement_direction := (transform.basis * Vector3(
-		input_vector.x,
-		0.0,
-		input_vector.y
-	)).normalized()
-
-	var current_speed := sprint_speed if Input.is_action_pressed("sprint") else walk_speed
-	var target_velocity := movement_direction * current_speed
-
-	velocity.x = move_toward(velocity.x, target_velocity.x, acceleration * delta)
-	velocity.z = move_toward(velocity.z, target_velocity.z, acceleration * delta)
-
-	var gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity"))
-	if not is_on_floor():
-		velocity.y -= gravity * delta
-	elif Input.is_action_just_pressed("jump") or _mobile_jump_requested:
-		velocity.y = jump_velocity
-
-	_mobile_jump_requested = false
-	move_and_slide()
-
-
-func set_hud(hud: CanvasLayer) -> void:
-	_hud = hud
-
-
-func set_ui_locked(is_locked: bool) -> void:
-	_ui_locked = is_locked
-	_mobile_movement = Vector2.ZERO
-	_mobile_jump_requested = false
-
-	if is_locked:
-		velocity.x = 0.0
-		velocity.z = 0.0
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif not DisplayServer.is_touchscreen_available():
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-
-
-func is_ui_locked() -> bool:
-	return _ui_locked
-
-
-func get_equipped_item_id() -> StringName:
-	return InventoryManager.get_selected_item_id()
-
-
-func get_equipped_tool_type() -> StringName:
-	var definition := InventoryManager.get_selected_item_definition()
-	return StringName(definition.get("tool_type", &""))
-
-
-func get_equipped_item_name() -> String:
-	var definition := InventoryManager.get_selected_item_definition()
-	return str(definition.get("name", "Empty"))
-
-
-func get_interaction_target() -> Node:
-	if _ui_locked:
-		return null
-	if _interaction_ray.is_colliding():
-		return _interaction_ray.get_collider() as Node
-	return null
-
-
-func show_message(message: String) -> void:
-	if _hud != null:
-		_hud.call("show_message", message)
-
-
-func set_mobile_movement(direction: Vector2) -> void:
-	if not _ui_locked:
-		_mobile_movement = direction.limit_length(1.0)
-
-
-func apply_mobile_look(delta: Vector2) -> void:
-	if _ui_locked:
-		return
-	rotate_y(-delta.x * 0.004)
-	_pitch = clampf(_pitch - delta.y * 0.004, -1.48, 1.48)
-	_head.rotation.x = _pitch
-
-
-func request_mobile_jump() -> void:
-	if not _ui_locked:
-		_mobile_jump_requested = true
-
-
-func request_mobile_interact() -> void:
-	if not _ui_locked:
-		_try_interact()
-
-
-func _try_interact() -> void:
-	if _ui_locked:
-		return
-
-	_interaction_ray.force_raycast_update()
-	var target := get_interaction_target()
-	var did_hit := false
-
-	if _tool_view != null:
-		_tool_view.call("play_swing")
-
-	if target != null and target.has_method("interact"):
-		did_hit = bool(target.call("interact", self))
-	else:
-		show_message("Nothing to gather here. Look for a tree, rock, or bush.")
-
-	if _hud != null:
-		_hud.call("show_hit_feedback", did_hit)
+extends KinematicBody
+const TOOL_VIEW_SCRIPT = preload("res://scripts/first_person_tool_view.gd")
+export(float) var walk_speed = 5.0
+export(float) var sprint_speed = 7.5
+export(float) var jump_velocity = 4.8
+export(float) var acceleration = 18.0
+export(float) var mouse_sensitivity = 0.0022
+onready var _head = $Head
+onready var _ray = $Head/Camera/InteractionRay
+var velocity = Vector3.ZERO
+var _pitch = 0.0
+var _hud = null
+var _mobile_movement = Vector2.ZERO
+var _mobile_jump = false
+var _ui_locked = false
+var _tool_view = null
+func _ready():
+ _ensure_input()
+ if not OS.has_touchscreen_ui_hint():
+  Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+ _ray.add_exception(self)
+ _tool_view = TOOL_VIEW_SCRIPT.new()
+ $Head/Camera.add_child(_tool_view)
+func _ensure_input():
+ var actions = {"move_forward":KEY_W,"move_back":KEY_S,"move_left":KEY_A,"move_right":KEY_D,"jump":KEY_SPACE,"sprint":KEY_SHIFT,"interact":KEY_E,"inventory":KEY_TAB,"crafting":KEY_C,"hotbar_1":KEY_1,"hotbar_2":KEY_2,"hotbar_3":KEY_3,"hotbar_4":KEY_4,"hotbar_5":KEY_5,"hotbar_6":KEY_6}
+ for action in actions.keys():
+  if not InputMap.has_action(action):
+   InputMap.add_action(action)
+   var key = InputEventKey.new()
+   key.scancode = int(actions[action])
+   InputMap.action_add_event(action,key)
+func _unhandled_input(event):
+ if event.is_action_pressed("ui_cancel"):
+  if _ui_locked and _hud != null:
+   _hud.close_active_panel()
+  elif not OS.has_touchscreen_ui_hint():
+   Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED)
+  get_tree().set_input_as_handled()
+  return
+ if event.is_action_pressed("inventory") and _hud != null:
+  _hud.toggle_inventory()
+  get_tree().set_input_as_handled()
+  return
+ if event.is_action_pressed("crafting") and _hud != null:
+  _hud.toggle_crafting()
+  get_tree().set_input_as_handled()
+  return
+ if _ui_locked:
+  return
+ for i in range(InventoryManager.HOTBAR_SLOT_COUNT):
+  if event.is_action_pressed("hotbar_%d" % (i+1)):
+   InventoryManager.select_hotbar_slot(i)
+   get_tree().set_input_as_handled()
+   return
+ if event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
+  rotate_y(-event.relative.x*mouse_sensitivity)
+  _pitch = clamp(_pitch-event.relative.y*mouse_sensitivity,-1.48,1.48)
+  _head.rotation.x = _pitch
+ if event.is_action_pressed("interact"):
+  _try_interact()
+  get_tree().set_input_as_handled()
+func _physics_process(delta):
+ if _ui_locked:
+  velocity.x = 0
+  velocity.z = 0
+  if not is_on_floor():
+   velocity.y -= float(ProjectSettings.get_setting("physics/3d/default_gravity"))*delta
+  else:
+   velocity.y = 0
+  velocity = move_and_slide(velocity,Vector3.UP)
+  return
+ var input = Vector2(Input.get_action_strength("move_right")-Input.get_action_strength("move_left"),Input.get_action_strength("move_back")-Input.get_action_strength("move_forward"))
+ if _mobile_movement.length() > 0.05:
+  input = _mobile_movement
+ var direction = global_transform.basis.xform(Vector3(input.x,0,input.y)).normalized()
+ var speed = sprint_speed if Input.is_action_pressed("sprint") else walk_speed
+ var target = direction*speed
+ velocity.x = move_toward(velocity.x,target.x,acceleration*delta)
+ velocity.z = move_toward(velocity.z,target.z,acceleration*delta)
+ var gravity = float(ProjectSettings.get_setting("physics/3d/default_gravity"))
+ if not is_on_floor():
+  velocity.y -= gravity*delta
+ elif Input.is_action_just_pressed("jump") or _mobile_jump:
+  velocity.y = jump_velocity
+ _mobile_jump = false
+ velocity = move_and_slide(velocity,Vector3.UP)
+func set_hud(hud):
+ _hud = hud
+func set_ui_locked(value):
+ _ui_locked = value
+ _mobile_movement = Vector2.ZERO
+ _mobile_jump = false
+ if value:
+  velocity.x = 0
+  velocity.z = 0
+  Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+ elif not OS.has_touchscreen_ui_hint():
+  Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+func get_equipped_tool_type():
+ return str(InventoryManager.get_selected_item_definition().get("tool_type",""))
+func get_equipped_item_name():
+ return str(InventoryManager.get_selected_item_definition().get("name","Empty"))
+func get_interaction_target():
+ if _ui_locked:
+  return null
+ return _ray.get_collider() if _ray.is_colliding() else null
+func show_message(message):
+ if _hud != null:
+  _hud.show_message(message)
+func set_mobile_movement(direction):
+ if not _ui_locked:
+  _mobile_movement = direction.clamped(1.0)
+func apply_mobile_look(delta):
+ if _ui_locked:
+  return
+ rotate_y(-delta.x*0.004)
+ _pitch = clamp(_pitch-delta.y*0.004,-1.48,1.48)
+ _head.rotation.x = _pitch
+func request_mobile_jump():
+ if not _ui_locked:
+  _mobile_jump = true
+func request_mobile_interact():
+ if not _ui_locked:
+  _try_interact()
+func _try_interact():
+ if _ui_locked:
+  return
+ _ray.force_raycast_update()
+ var target = get_interaction_target()
+ var hit = false
+ if _tool_view != null:
+  _tool_view.play_swing()
+ if target != null and target.has_method("interact"):
+  hit = bool(target.interact(self))
+ else:
+  show_message("Nothing to gather here. Look for a tree, rock, or bush.")
+ if _hud != null:
+  _hud.show_hit_feedback(hit)

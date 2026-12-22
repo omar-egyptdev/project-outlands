@@ -1,4 +1,4 @@
-name: Godot headless validation
+name: Godot 3.6.3 GLES2 validation
 
 on:
   push:
@@ -10,58 +10,60 @@ permissions:
   contents: read
 
 concurrency:
-  group: godot-validation-${{ github.ref }}
+  group: godot-36-validation-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   validate:
-    name: Import and boot prototype
+    name: Import, gameplay tests and 3D scene boot
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Install Godot 4.8 Standard
+      - name: Install Godot 3.6.3 Standard
         shell: bash
         run: |
+          set -euo pipefail
           mkdir -p "$RUNNER_TEMP/godot"
           curl --fail --location --retry 3 \
-            "https://downloads.godotengine.org/?version=4.8&flavor=stable&slug=linux.x86_64.zip&platform=linux.64" \
+            "https://downloads.godotengine.org/?version=3.6.3&flavor=stable&slug=linux.x86_64.zip&platform=linux.64" \
             --output "$RUNNER_TEMP/godot.zip"
           unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
-          GODOT_BINARY="$(find "$RUNNER_TEMP/godot" -maxdepth 1 -type f -name 'Godot*' -print -quit)"
+          GODOT_BINARY="$(find "$RUNNER_TEMP/godot" -maxdepth 2 -type f -perm /111 | head -n 1)"
           test -n "$GODOT_BINARY"
           chmod +x "$GODOT_BINARY"
           mv "$GODOT_BINARY" "$RUNNER_TEMP/godot/godot"
           echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
 
-      - name: Import project and check scripts
+      - name: Verify engine version and import project
         shell: bash
         run: |
           set -o pipefail
+          godot --version | grep -q "3.6.3"
           godot --headless --editor --path . --quit 2>&1 | tee "$RUNNER_TEMP/import.log"
           if grep -E "SCRIPT ERROR:|ERROR:" "$RUNNER_TEMP/import.log"; then
             echo "Godot reported an import or script error." >&2
             exit 1
           fi
 
-      - name: Run inventory, crafting, gathering, and durability regression tests
+      - name: Run inventory, crafting, gathering and durability tests
         shell: bash
         run: |
           set -o pipefail
-          timeout 60s godot --headless --path . res://tests/inventory_test.tscn 2>&1 | tee "$RUNNER_TEMP/gameplay-tests.log"
+          timeout 90s godot --headless --path . res://tests/inventory_test.tscn 2>&1 | tee "$RUNNER_TEMP/gameplay-tests.log"
           if grep -E "SCRIPT ERROR:|ERROR:|FAIL:" "$RUNNER_TEMP/gameplay-tests.log"; then
             echo "Gameplay regression tests reported an error." >&2
             exit 1
           fi
-          grep -q "All inventory, crafting, gathering, and durability tests passed." "$RUNNER_TEMP/gameplay-tests.log"
+          grep -q "All inventory, crafting, gathering and durability tests passed." "$RUNNER_TEMP/gameplay-tests.log"
 
-      - name: Boot the main scene headlessly
+      - name: Boot the 3D island scene
         shell: bash
         run: |
           set -o pipefail
-          godot --headless --path . --quit-after 5 2>&1 | tee "$RUNNER_TEMP/boot.log"
+          timeout 30s godot --headless --path . --quit-after 5 2>&1 | tee "$RUNNER_TEMP/boot.log"
           if grep -E "SCRIPT ERROR:|ERROR:" "$RUNNER_TEMP/boot.log"; then
             echo "Godot reported an error while booting the main scene." >&2
             exit 1
