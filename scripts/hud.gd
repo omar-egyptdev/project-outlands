@@ -1,6 +1,6 @@
 extends CanvasLayer
 
-## Runtime HUD and 24-slot inventory screen.
+## Runtime HUD, 24-slot inventory, and field-crafting screen.
 
 const MOBILE_CONTROLS_SCRIPT: Script = preload("res://scripts/mobile_controls.gd")
 
@@ -19,6 +19,14 @@ var _detail_name: Label
 var _detail_count: Label
 var _detail_category: Label
 var _detail_description: Label
+
+var _crafting_window: PanelContainer
+var _crafting_rows: VBoxContainer
+var _craft_recipe_ids: Array[StringName] = []
+var _craft_requirement_labels: Array[Label] = []
+var _craft_buttons: Array[Button] = []
+
+var _active_panel: StringName = &""
 var _message_time: float = 0.0
 
 
@@ -34,10 +42,12 @@ func _ready() -> void:
 	_create_message(root)
 	_create_controls_hint(root)
 	_create_inventory(root)
+	_create_crafting(root)
 
 	_mobile_controls = MOBILE_CONTROLS_SCRIPT.new() as Control
 	root.add_child(_mobile_controls)
 	_mobile_controls.connect("inventory_pressed", Callable(self, "toggle_inventory"))
+	_mobile_controls.connect("crafting_pressed", Callable(self, "toggle_crafting"))
 
 	InventoryManager.inventory_changed.connect(_refresh_inventory)
 	InventoryManager.selected_slot_changed.connect(_on_selected_slot_changed)
@@ -112,11 +122,11 @@ func _create_message(root: Control) -> void:
 
 func _create_controls_hint(root: Control) -> void:
 	var controls_hint := Label.new()
-	controls_hint.text = "WASD Move   •   Mouse Look   •   E Gather   •   Space Jump   •   Shift Sprint   •   Tab Inventory"
+	controls_hint.text = "WASD Move   •   Mouse Look   •   E Gather   •   Space Jump   •   Shift Sprint   •   Tab Inventory   •   C Craft"
 	controls_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	controls_hint.offset_left = -470.0
+	controls_hint.offset_left = -520.0
 	controls_hint.offset_top = -38.0
-	controls_hint.offset_right = 470.0
+	controls_hint.offset_right = 520.0
 	controls_hint.offset_bottom = -10.0
 	controls_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	controls_hint.add_theme_color_override("font_color", Color(0.93, 0.94, 0.88, 0.72))
@@ -250,6 +260,104 @@ func _create_inventory(root: Control) -> void:
 	_update_selected_details()
 
 
+func _create_crafting(root: Control) -> void:
+	_crafting_window = PanelContainer.new()
+	_crafting_window.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_crafting_window.offset_left = -390.0
+	_crafting_window.offset_top = -255.0
+	_crafting_window.offset_right = 390.0
+	_crafting_window.offset_bottom = 255.0
+	_crafting_window.add_theme_stylebox_override(
+		"panel",
+		_make_panel_style(Color(0.055, 0.075, 0.067, 0.99), Color(0.72, 0.79, 0.61, 0.68))
+	)
+	_crafting_window.visible = false
+	root.add_child(_crafting_window)
+
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 10)
+	_crafting_window.add_child(column)
+
+	var heading := Label.new()
+	heading.text = "FIELD CRAFTING"
+	heading.add_theme_color_override("font_color", Color(0.88, 0.92, 0.78))
+	heading.add_theme_font_size_override("font_size", 23)
+	column.add_child(heading)
+
+	var subheading := Label.new()
+	subheading.text = "CRAFT FROM MATERIALS IN YOUR INVENTORY"
+	subheading.add_theme_color_override("font_color", Color(0.67, 0.75, 0.67))
+	subheading.add_theme_font_size_override("font_size", 12)
+	column.add_child(subheading)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(scroll)
+
+	_crafting_rows = VBoxContainer.new()
+	_crafting_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_crafting_rows.add_theme_constant_override("separation", 8)
+	scroll.add_child(_crafting_rows)
+
+	for recipe_id in RecipeDatabase.get_recipe_ids():
+		var recipe := RecipeDatabase.get_recipe(recipe_id)
+		_craft_recipe_ids.append(recipe_id)
+
+		var row := PanelContainer.new()
+		row.custom_minimum_size = Vector2(0.0, 88.0)
+		row.add_theme_stylebox_override(
+			"panel",
+			_make_panel_style(Color(0.10, 0.13, 0.11, 0.96), Color(0.36, 0.44, 0.36, 0.62))
+		)
+		_crafting_rows.add_child(row)
+
+		var row_layout := HBoxContainer.new()
+		row_layout.add_theme_constant_override("separation", 12)
+		row.add_child(row_layout)
+
+		var recipe_info := VBoxContainer.new()
+		recipe_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row_layout.add_child(recipe_info)
+
+		var recipe_name := Label.new()
+		recipe_name.text = str(recipe.get("name", String(recipe_id)))
+		recipe_name.add_theme_color_override("font_color", Color(0.96, 0.94, 0.82))
+		recipe_name.add_theme_font_size_override("font_size", 16)
+		recipe_info.add_child(recipe_name)
+
+		var recipe_description := Label.new()
+		recipe_description.text = str(recipe.get("description", ""))
+		recipe_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		recipe_description.add_theme_color_override("font_color", Color(0.75, 0.80, 0.72))
+		recipe_description.add_theme_font_size_override("font_size", 12)
+		recipe_info.add_child(recipe_description)
+
+		var requirements := Label.new()
+		requirements.add_theme_color_override("font_color", Color(0.78, 0.86, 0.68))
+		requirements.add_theme_font_size_override("font_size", 12)
+		recipe_info.add_child(requirements)
+		_craft_requirement_labels.append(requirements)
+
+		var craft_button := Button.new()
+		craft_button.text = "CRAFT"
+		craft_button.custom_minimum_size = Vector2(108.0, 46.0)
+		craft_button.pressed.connect(_on_craft_pressed.bind(recipe_id))
+		row_layout.add_child(craft_button)
+		_craft_buttons.append(craft_button)
+
+	var footer := HBoxContainer.new()
+	footer.alignment = BoxContainer.ALIGNMENT_END
+	column.add_child(footer)
+
+	var close_button := Button.new()
+	close_button.text = "CLOSE  [C / ESC]"
+	close_button.custom_minimum_size = Vector2(160.0, 40.0)
+	close_button.pressed.connect(toggle_crafting)
+	footer.add_child(close_button)
+
+	_refresh_crafting()
+
+
 func _make_panel_style(background_color: Color, border_color: Color) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = background_color
@@ -302,49 +410,102 @@ func show_message(message: String) -> void:
 
 
 func toggle_inventory() -> void:
-	set_inventory_visible(not _inventory_window.visible)
+	if _active_panel == &"inventory":
+		_set_active_panel(&"")
+	else:
+		_set_active_panel(&"inventory")
 
 
 func set_inventory_visible(is_visible: bool) -> void:
-	if _inventory_window == null:
-		return
-
-	_inventory_overlay.visible = is_visible
-	_inventory_window.visible = is_visible
-	if _mobile_controls != null:
-		_mobile_controls.visible = DisplayServer.is_touchscreen_available() and not is_visible
-
 	if is_visible:
+		_set_active_panel(&"inventory")
+	elif _active_panel == &"inventory":
+		_set_active_panel(&"")
+
+
+func toggle_crafting() -> void:
+	if _active_panel == &"crafting":
+		_set_active_panel(&"")
+	else:
+		_set_active_panel(&"crafting")
+
+
+func close_active_panel() -> void:
+	_set_active_panel(&"")
+
+
+func _set_active_panel(panel_id: StringName) -> void:
+	_active_panel = panel_id
+	_inventory_overlay.visible = panel_id != &""
+	_inventory_window.visible = panel_id == &"inventory"
+	_crafting_window.visible = panel_id == &"crafting"
+
+	if _mobile_controls != null:
+		_mobile_controls.visible = DisplayServer.is_touchscreen_available() and panel_id == &""
+
+	if panel_id == &"inventory":
 		_refresh_inventory()
+	elif panel_id == &"crafting":
+		_refresh_crafting()
 
 	if _player != null:
-		_player.call("set_inventory_open", is_visible)
+		_player.call("set_ui_locked", panel_id != &"")
 
 
 func _refresh_inventory() -> void:
 	if _inventory_label != null:
 		_inventory_label.text = InventoryManager.get_summary()
 
-	if _inventory_grid == null:
-		return
-
-	var slots := InventoryManager.get_slots()
-	for index in range(_inventory_buttons.size()):
-		var button := _inventory_buttons[index]
-		var slot: Dictionary = slots[index]
-		if slot.is_empty():
-			button.text = "—\nEMPTY"
-			button.tooltip_text = "Empty inventory slot"
-		else:
-			var item_id: StringName = slot.get("item_id", &"")
-			var definition := InventoryManager.get_item_definition(item_id)
-			var item_name: String = str(definition.get("name", String(item_id)))
-			var count := int(slot.get("count", 0))
-			button.text = "%s\n×%d" % [item_name, count]
-			button.tooltip_text = str(definition.get("description", item_name))
-		button.button_pressed = index == InventoryManager.selected_slot_index
+	if _inventory_grid != null:
+		var slots := InventoryManager.get_slots()
+		for index in range(_inventory_buttons.size()):
+			var button := _inventory_buttons[index]
+			var slot: Dictionary = slots[index]
+			if slot.is_empty():
+				button.text = "—\nEMPTY"
+				button.tooltip_text = "Empty inventory slot"
+			else:
+				var item_id: StringName = slot.get("item_id", &"")
+				var definition := InventoryManager.get_item_definition(item_id)
+				var item_name: String = str(definition.get("name", String(item_id)))
+				var count := int(slot.get("count", 0))
+				button.text = "%s\n×%d" % [item_name, count]
+				button.tooltip_text = str(definition.get("description", item_name))
+			button.button_pressed = index == InventoryManager.selected_slot_index
 
 	_update_selected_details()
+	_refresh_crafting()
+
+
+func _refresh_crafting() -> void:
+	if _craft_buttons.is_empty():
+		return
+
+	for index in range(_craft_recipe_ids.size()):
+		var recipe_id := _craft_recipe_ids[index]
+		var recipe := RecipeDatabase.get_recipe(recipe_id)
+		var ingredients: Dictionary = recipe.get("ingredients", {})
+		var parts := PackedStringArray()
+
+		for ingredient_key in ingredients.keys():
+			var ingredient_id: StringName = ingredient_key
+			var definition := ItemDatabase.get_definition(ingredient_id)
+			var item_name := str(definition.get("name", String(ingredient_id)))
+			var required := int(ingredients[ingredient_key])
+			var available := InventoryManager.get_count(ingredient_id)
+			parts.append("%s %d/%d" % [item_name, available, required])
+
+		_craft_requirement_labels[index].text = "NEEDS: " + "   •   ".join(parts)
+		_craft_buttons[index].disabled = not CraftingManager.can_craft(recipe_id)
+
+
+func _on_craft_pressed(recipe_id: StringName) -> void:
+	if not CraftingManager.craft(recipe_id):
+		show_message("Missing materials or no room for the crafted item.")
+		return
+
+	var recipe := RecipeDatabase.get_recipe(recipe_id)
+	show_message("Crafted " + str(recipe.get("name", String(recipe_id))) + ".")
 
 
 func _on_inventory_slot_pressed(index: int) -> void:
@@ -365,7 +526,7 @@ func _update_selected_details() -> void:
 		_detail_name.text = "Empty slot"
 		_detail_count.text = "Quantity: 0"
 		_detail_category.text = "—"
-		_detail_description.text = "Gather wood, stone, and plant fiber around the island to fill your inventory."
+		_detail_description.text = "Gather materials around the island to fill your inventory."
 		return
 
 	var item_id: StringName = slot.get("item_id", &"")
