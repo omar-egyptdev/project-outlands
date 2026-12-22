@@ -32,7 +32,21 @@ jobs:
           echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
 
       - name: Import project and check scripts
-        run: godot --headless --editor --path . --quit
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --editor --path . --quit 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -E "SCRIPT ERROR:|ERROR:" "$RUNNER_TEMP/import.log"; then
+            echo "Godot reported an import or script error." >&2
+            exit 1
+          fi
 
       - name: Boot the main scene headlessly
-        run: godot --headless --path . --quit-after 5
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --quit-after 5 2>&1 | tee "$RUNNER_TEMP/boot.log"
+          if grep -E "SCRIPT ERROR:|ERROR:" "$RUNNER_TEMP/boot.log"; then
+            echo "Godot reported an error while booting the main scene." >&2
+            exit 1
+          fi
