@@ -20,6 +20,49 @@ func _ready() -> void:
 
 
 func can_add_item(item_id: StringName, amount: int = 1) -> bool:
+	return _can_add_to_slots(_slots, item_id, amount)
+
+
+func can_add_item_after_removal(
+	item_id: StringName,
+	amount: int,
+	ingredient_costs: Dictionary
+) -> bool:
+	if amount <= 0 or not ItemDatabase.has_item(item_id):
+		return false
+
+	var simulated_slots := get_slots()
+	for ingredient_key in ingredient_costs.keys():
+		var ingredient_id: StringName = ingredient_key
+		var remaining := int(ingredient_costs[ingredient_key])
+		if remaining < 0 or get_count(ingredient_id) < remaining:
+			return false
+
+		for index in range(simulated_slots.size()):
+			if remaining <= 0:
+				break
+
+			var slot: Dictionary = simulated_slots[index]
+			if slot.is_empty() or slot.get("item_id", &"") != ingredient_id:
+				continue
+
+			var current_count := int(slot.get("count", 0))
+			var removed := mini(remaining, current_count)
+			var new_count := current_count - removed
+			if new_count <= 0:
+				simulated_slots[index] = {}
+			else:
+				slot["count"] = new_count
+				simulated_slots[index] = slot
+			remaining -= removed
+
+		if remaining > 0:
+			return false
+
+	return _can_add_to_slots(simulated_slots, item_id, amount)
+
+
+func _can_add_to_slots(slots: Array[Dictionary], item_id: StringName, amount: int) -> bool:
 	if amount <= 0 or not ItemDatabase.has_item(item_id):
 		return false
 
@@ -27,7 +70,7 @@ func can_add_item(item_id: StringName, amount: int = 1) -> bool:
 	var max_stack := maxi(1, int(definition.get("max_stack", DEFAULT_MAX_STACK)))
 	var available_space := 0
 
-	for slot in _slots:
+	for slot in slots:
 		if slot.is_empty():
 			available_space += max_stack
 		elif slot.get("item_id", &"") == item_id:
@@ -146,7 +189,6 @@ func get_item_definition(item_id: StringName) -> Dictionary:
 
 
 func get_items() -> Dictionary:
-	# Compatibility helper for systems that need item totals by ID.
 	var totals: Dictionary = {}
 	for slot in _slots:
 		if slot.is_empty():
