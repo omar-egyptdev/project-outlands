@@ -86,7 +86,7 @@ func _run_tests() -> void:
 	# Bare hands can gather a tree, but yield only the base amount.
 	InventoryManager.clear()
 	var bare_tree := _make_harvestable(&"wood", 1, 3, &"axe", &"stone_axe", 2)
-	await process_frame
+	await get_tree().process_frame
 	for _hit in range(3):
 		bare_tree.call("interact", actor)
 	_check(InventoryManager.get_count(&"wood") == 3, "bare hands gather one wood per tree hit")
@@ -97,7 +97,7 @@ func _run_tests() -> void:
 	_check(InventoryManager.add_item(&"stone_axe", 1), "crafted axe can be placed in hotbar")
 	InventoryManager.select_hotbar_slot(0)
 	var axe_tree := _make_harvestable(&"wood", 1, 3, &"axe", &"stone_axe", 2)
-	await process_frame
+	await get_tree().process_frame
 	for _hit in range(3):
 		axe_tree.call("interact", actor)
 	_check(InventoryManager.get_count(&"wood") == 9, "stone axe triples wood yield across the tree")
@@ -108,7 +108,7 @@ func _run_tests() -> void:
 	_check(InventoryManager.add_item(&"stone_pickaxe", 1), "wrong tool can be selected")
 	InventoryManager.select_hotbar_slot(0)
 	var wrong_tool_tree := _make_harvestable(&"wood", 1, 3, &"axe", &"stone_axe", 2)
-	await process_frame
+	await get_tree().process_frame
 	wrong_tool_tree.call("interact", actor)
 	_check(InventoryManager.get_count(&"wood") == 1, "wrong tool receives only base tree yield")
 	_check(str(actor.get("last_message")).contains("Stone Axe"), "resource hints the correct tool")
@@ -118,7 +118,7 @@ func _run_tests() -> void:
 	_check(InventoryManager.add_item(&"stone_pickaxe", 1), "stone pickaxe can be selected")
 	InventoryManager.select_hotbar_slot(0)
 	var rock := _make_harvestable(&"stone", 1, 3, &"pickaxe", &"stone_pickaxe", 2)
-	await process_frame
+	await get_tree().process_frame
 	for _hit in range(3):
 		rock.call("interact", actor)
 	_check(InventoryManager.get_count(&"stone") == 9, "stone pickaxe triples stone yield")
@@ -127,7 +127,7 @@ func _run_tests() -> void:
 	InventoryManager.clear()
 	_check(InventoryManager.add_item(&"wood", 24 * 99), "test can fill every inventory slot")
 	var blocked_bush := _make_harvestable(&"fiber", 2, 1, &"", &"", 0)
-	await process_frame
+	await get_tree().process_frame
 	blocked_bush.call("interact", actor)
 	_check(InventoryManager.get_count(&"fiber") == 0, "full inventory blocks resource collection")
 	_check(int(blocked_bush.get("_uses_remaining")) == 1, "full inventory does not damage a resource node")
