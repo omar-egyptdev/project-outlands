@@ -1,58 +1,172 @@
 extends Node
 
-## Small resource inventory used by the first playable prototype.
-## Items are keyed by stable StringName IDs so recipes can build on this later.
+## A fixed 24-slot inventory with stack limits and atomic add/remove operations.
+## Item presentation comes from ItemDatabase; this node owns quantities only.
 
-signal inventory_changed(items: Dictionary)
+signal inventory_changed
+signal selected_slot_changed(index: int)
 
-var _items: Dictionary = {}
+const SLOT_COUNT: int = 24
+const DEFAULT_MAX_STACK: int = 99
+
+var _slots: Array[Dictionary] = []
+var selected_slot_index: int = 0
 
 
-func add_item(item_id: StringName, amount: int = 1) -> void:
-	if amount <= 0:
-		return
+func _ready() -> void:
+	_slots.clear()
+	for _index in range(SLOT_COUNT):
+		_slots.append({})
 
-	_items[item_id] = int(_items.get(item_id, 0)) + amount
-	inventory_changed.emit(_items.duplicate(true))
+
+func can_add_item(item_id: StringName, amount: int = 1) -> bool:
+	if amount <= 0 or not ItemDatabase.has_item(item_id):
+		return false
+
+	var definition := ItemDatabase.get_definition(item_id)
+	var max_stack := maxi(1, int(definition.get("max_stack", DEFAULT_MAX_STACK)))
+	var available_space := 0
+
+	for slot in _slots:
+		if slot.is_empty():
+			available_space += max_stack
+		elif slot.get("item_id", &"") == item_id:
+			available_space += max_stack - int(slot.get("count", 0))
+
+	return available_space >= amount
+
+
+func add_item(item_id: StringName, amount: int = 1) -> bool:
+	# Adding is atomic: a harvest never silently destroys part of its yield.
+	if not can_add_item(item_id, amount):
+		return false
+
+	var definition := ItemDatabase.get_definition(item_id)
+	var max_stack := maxi(1, int(definition.get("max_stack", DEFAULT_MAX_STACK)))
+	var remaining := amount
+
+	# Fill existing stacks first.
+	for index in range(_slots.size()):
+		if remaining <= 0:
+			break
+
+		var slot: Dictionary = _slots[index]
+		if slot.is_empty() or slot.get("item_id", &"") != item_id:
+			continue
+
+		var current_count := int(slot.get("count", 0))
+		var added := mini(remaining, max_stack - current_count)
+		slot["count"] = current_count + added
+		_slots[index] = slot
+		remaining -= added
+
+	# Then use empty slots.
+	for index in range(_slots.size()):
+		if remaining <= 0:
+			break
+
+		if not _slots[index].is_empty():
+			continue
+
+		var added := mini(remaining, max_stack)
+		_slots[index] = {
+			"item_id": item_id,
+			"count": added
+		}
+		remaining -= added
+
+	inventory_changed.emit()
+	return true
 
 
 func remove_item(item_id: StringName, amount: int = 1) -> bool:
-	if amount <= 0:
+	if amount <= 0 or get_count(item_id) < amount:
 		return false
 
-	var current_amount := int(_items.get(item_id, 0))
-	if current_amount < amount:
-		return false
+	var remaining := amount
+	for index in range(_slots.size()):
+		if remaining <= 0:
+			break
 
-	var remaining := current_amount - amount
-	if remaining == 0:
-		_items.erase(item_id)
-	else:
-		_items[item_id] = remaining
+		var slot: Dictionary = _slots[index]
+		if slot.is_empty() or slot.get("item_id", &"") != item_id:
+			continue
 
-	inventory_changed.emit(_items.duplicate(true))
+		var current_count := int(slot.get("count", 0))
+		var removed := mini(remaining, current_count)
+		var new_count := current_count - removed
+
+		if new_count <= 0:
+			_slots[index] = {}
+		else:
+			slot["count"] = new_count
+			_slots[index] = slot
+
+		remaining -= removed
+
+	inventory_changed.emit()
 	return true
 
 
 func has_item(item_id: StringName, amount: int = 1) -> bool:
-	return int(_items.get(item_id, 0)) >= amount
+	return amount >= 0 and get_count(item_id) >= amount
 
 
 func get_count(item_id: StringName) -> int:
-	return int(_items.get(item_id, 0))
+	var total := 0
+	for slot in _slots:
+		if not slot.is_empty() and slot.get("item_id", &"") == item_id:
+			total += int(slot.get("count", 0))
+	return total
+
+
+func get_slots() -> Array[Dictionary]:
+	return _slots.duplicate(true)
+
+
+func get_slot(index: int) -> Dictionary:
+	if index < 0 or index >= _slots.size():
+		return {}
+	return _slots[index].duplicate(true)
+
+
+func get_selected_slot() -> Dictionary:
+	return get_slot(selected_slot_index)
+
+
+func select_slot(index: int) -> void:
+	if index < 0 or index >= SLOT_COUNT or index == selected_slot_index:
+		return
+	selected_slot_index = index
+	selected_slot_changed.emit(index)
+
+
+func get_item_definition(item_id: StringName) -> Dictionary:
+	return ItemDatabase.get_definition(item_id)
 
 
 func get_items() -> Dictionary:
-	return _items.duplicate(true)
+	# Compatibility helper for systems that need item totals by ID.
+	var totals: Dictionary = {}
+	for slot in _slots:
+		if slot.is_empty():
+			continue
+		var item_id: StringName = slot.get("item_id", &"")
+		totals[item_id] = int(totals.get(item_id, 0)) + int(slot.get("count", 0))
+	return totals
 
 
 func get_summary() -> String:
 	var parts := PackedStringArray()
-	for item_id in [&"wood", &"stone", &"fiber"]:
-		parts.append("%s  %d" % [String(item_id).capitalize(), get_count(item_id)])
+	for item_id in ItemDatabase.get_item_ids():
+		var definition := ItemDatabase.get_definition(item_id)
+		parts.append("%s  %d" % [definition.get("name", String(item_id)), get_count(item_id)])
 	return "   |   ".join(parts)
 
 
 func clear() -> void:
-	_items.clear()
-	inventory_changed.emit(_items.duplicate(true))
+	for index in range(_slots.size()):
+		_slots[index] = {}
+	selected_slot_index = 0
+	inventory_changed.emit()
+	selected_slot_changed.emit(selected_slot_index)
