@@ -6,7 +6,8 @@ const ITEMS = {
  "fiber_rope":{"name":"Fiber Rope","description":"Twisted plant fibers for bindings.","category":"Material","max_stack":20},
  "stone_axe":{"name":"Stone Axe","description":"Primitive chopping tool. Durability: 45 hits.","category":"Tool","tool_type":"axe","max_stack":1,"max_durability":45},
  "stone_pickaxe":{"name":"Stone Pickaxe","description":"Primitive mining tool. Durability: 60 hits.","category":"Tool","tool_type":"pickaxe","max_stack":1,"max_durability":60},
- "campfire_kit":{"name":"Campfire Kit","description":"Fuel and stones bundled together, ready to place.","category":"Deployable","max_stack":1}
+ "campfire_kit":{"name":"Campfire Kit","description":"Fuel and stones bundled together, ready to place.","category":"Deployable","max_stack":1},
+ "berries":{"name":"Wild Berries","description":"Edible island berries. Restores hunger and a little thirst.","category":"Food","max_stack":20,"consumable":true,"hunger_restore":24,"thirst_restore":5}
 }
 func has_item(item_id):
  return ITEMS.has(item_id)

@@ -1,6 +1,7 @@
 extends KinematicBody
 const TOOL_VIEW_SCRIPT = preload("res://scripts/first_person_tool_view.gd")
 const CAMPFIRE_PLACER_SCRIPT = preload("res://scripts/campfire_placer.gd")
+const SURVIVAL_STATS_SCRIPT = preload("res://scripts/survival_stats.gd")
 export(float) var walk_speed = 5.0
 export(float) var sprint_speed = 7.5
 export(float) var jump_velocity = 4.8
@@ -16,15 +17,21 @@ var _mobile_jump = false
 var _ui_locked = false
 var _tool_view = null
 var _campfire_placer = null
+var _survival_stats = null
+var _dead = false
 func _ready():
  _ensure_input()
  if not OS.has_touchscreen_ui_hint():
   Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
  _ray.add_exception(self)
+ _ray.collide_with_areas = true
  _tool_view = TOOL_VIEW_SCRIPT.new()
  $Head/Camera.add_child(_tool_view)
  _campfire_placer = CAMPFIRE_PLACER_SCRIPT.new()
  add_child(_campfire_placer)
+ _survival_stats = SURVIVAL_STATS_SCRIPT.new()
+ _survival_stats.connect("died",self,"_on_survival_died")
+ add_child(_survival_stats)
 func _ensure_input():
  var actions = {"move_forward":KEY_W,"move_back":KEY_S,"move_left":KEY_A,"move_right":KEY_D,"jump":KEY_SPACE,"sprint":KEY_SHIFT,"interact":KEY_E,"inventory":KEY_TAB,"crafting":KEY_C,"hotbar_1":KEY_1,"hotbar_2":KEY_2,"hotbar_3":KEY_3,"hotbar_4":KEY_4,"hotbar_5":KEY_5,"hotbar_6":KEY_6}
  for action in actions.keys():
@@ -34,6 +41,10 @@ func _ensure_input():
    key.scancode = int(actions[action])
    InputMap.action_add_event(action,key)
 func _unhandled_input(event):
+ if _dead:
+  if event is InputEventKey and event.pressed and not event.echo and event.scancode == KEY_R:
+   get_tree().reload_current_scene()
+  return
  if event.is_action_pressed("ui_cancel"):
   if _ui_locked and _hud != null:
    _hud.close_active_panel()
@@ -64,6 +75,9 @@ func _unhandled_input(event):
   _try_interact()
   get_tree().set_input_as_handled()
 func _physics_process(delta):
+ if _dead:
+  velocity = Vector3.ZERO
+  return
  if _ui_locked:
   velocity.x = 0
   velocity.z = 0
@@ -72,12 +86,14 @@ func _physics_process(delta):
   else:
    velocity.y = 0
   velocity = move_and_slide(velocity,Vector3.UP)
+  _survival_stats.advance(delta,false)
   return
  var input = Vector2(Input.get_action_strength("move_right")-Input.get_action_strength("move_left"),Input.get_action_strength("move_back")-Input.get_action_strength("move_forward"))
  if _mobile_movement.length() > 0.05:
   input = _mobile_movement
  var direction = global_transform.basis.xform(Vector3(input.x,0,input.y)).normalized()
- var speed = sprint_speed if Input.is_action_pressed("sprint") else walk_speed
+ var wants_sprint = Input.is_action_pressed("sprint") and input.length() > 0.05 and _survival_stats.can_sprint()
+ var speed = sprint_speed if wants_sprint else walk_speed
  var target = direction*speed
  velocity.x = move_toward(velocity.x,target.x,acceleration*delta)
  velocity.z = move_toward(velocity.z,target.z,acceleration*delta)
@@ -85,8 +101,10 @@ func _physics_process(delta):
  if not is_on_floor():
   velocity.y -= gravity*delta
  elif Input.is_action_just_pressed("jump") or _mobile_jump:
-  velocity.y = jump_velocity
+  if _survival_stats.consume_stamina(8.0):
+   velocity.y = jump_velocity
  _mobile_jump = false
+ _survival_stats.advance(delta,wants_sprint)
  velocity = move_and_slide(velocity,Vector3.UP)
 func set_hud(hud):
  _hud = hud
@@ -104,30 +122,45 @@ func get_equipped_tool_type():
  return str(InventoryManager.get_selected_item_definition().get("tool_type",""))
 func get_equipped_item_name():
  return str(InventoryManager.get_selected_item_definition().get("name","Empty"))
+func get_survival_summary():
+ return _survival_stats.get_summary() if _survival_stats != null else ""
+func restore_hunger(amount):
+ return _survival_stats.restore_hunger(amount) if _survival_stats != null else 0.0
+func restore_thirst(amount):
+ return _survival_stats.restore_thirst(amount) if _survival_stats != null else 0.0
+func is_dead():
+ return _dead
 func get_interaction_target():
- if _ui_locked:
+ if _ui_locked or _dead:
   return null
  return _ray.get_collider() if _ray.is_colliding() else null
 func show_message(message):
  if _hud != null:
   _hud.show_message(message)
 func set_mobile_movement(direction):
- if not _ui_locked:
+ if not _ui_locked and not _dead:
   _mobile_movement = direction.clamped(1.0)
 func apply_mobile_look(delta):
- if _ui_locked:
+ if _ui_locked or _dead:
   return
  rotate_y(-delta.x*0.004)
  _pitch = clamp(_pitch-delta.y*0.004,-1.48,1.48)
  _head.rotation.x = _pitch
 func request_mobile_jump():
- if not _ui_locked:
+ if not _ui_locked and not _dead:
   _mobile_jump = true
 func request_mobile_interact():
- if not _ui_locked:
+ if _dead:
+  get_tree().reload_current_scene()
+ elif not _ui_locked:
   _try_interact()
 func _try_interact():
- if _ui_locked:
+ if _ui_locked or _dead:
+  return
+ if _survival_stats.consume_selected_food():
+  show_message("Ate food. " + _survival_stats.get_summary())
+  if _hud != null:
+   _hud.show_hit_feedback(true)
   return
  _ray.force_raycast_update()
  var target = get_interaction_target()
@@ -137,7 +170,7 @@ func _try_interact():
    var world = get_tree().current_scene
    if world == null:
     world = get_parent()
-   hit = _campfire_placer.place_at(world, _ray.get_collision_point(), self) != null
+   hit = _campfire_placer.place_at(world,_ray.get_collision_point(),self) != null
  elif target != null and target.has_method("interact"):
   if _tool_view != null:
    _tool_view.play_swing()
@@ -151,3 +184,7 @@ func _try_interact():
    show_message("Nothing to gather here. Look for a tree, rock, or bush.")
  if _hud != null:
   _hud.show_hit_feedback(hit)
+func _on_survival_died():
+ _dead = true
+ set_ui_locked(true)
+ show_message("You died. Press R or tap USE to restart.")

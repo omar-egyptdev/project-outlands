@@ -22,6 +22,8 @@ The repository has Windows x86 and x86-64 export presets, Android ARMv7 and ARM6
 - Three-hit trees and stone deposits. Matching tools triple the yield.
 - Six-slot hotbar, number keys 1–6, and touchscreen quick slots.
 - Procedural low-poly first-person Stone Axe and Stone Pickaxe models with swing animation and crosshair hit feedback.
+- Survival meters for health, hunger, thirst and stamina. Sprinting and jumping use stamina; hunger and thirst drain over time.
+- Edible Wild Berries restore hunger and a little thirst. A freshwater spring restores thirst.
 - Tool durability: 45 axe hits, 60 pickaxe hits. Durability appears in the hotbar and inventory. Matching-tool hits spend one point; tools break at zero.
 - 24-slot inventory with 99-item material stacks, atomic add/remove, and item details.
 - Field recipes for Fiber Rope, Stone Axe, Stone Pickaxe and Campfire Kit.
@@ -30,7 +32,7 @@ The repository has Windows x86 and x86-64 export presets, Android ARMv7 and ARM6
 - Touch joystick, camera drag, jump, use, inventory and crafting.
 - GLES2-compatible 3D materials and mesh primitives.
 
-Building, hunger/thirst, wildlife, caves, saving and progression remain future gameplay milestones. The project is a playable systems prototype, not a finished commercial game.
+Building, wildlife, caves, saving and progression remain future gameplay milestones. The project is a playable systems prototype, not a finished commercial game.
 
 ## Engine setup
 

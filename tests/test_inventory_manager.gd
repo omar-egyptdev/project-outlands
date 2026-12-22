@@ -2,6 +2,8 @@ extends Node
 const HARVESTABLE=preload("res://scripts/harvestable.gd")
 const ACTOR=preload("res://tests/test_actor.gd")
 const CAMPFIRE_PLACER=preload("res://scripts/campfire_placer.gd")
+const SURVIVAL_STATS=preload("res://scripts/survival_stats.gd")
+const WATER_SOURCE=preload("res://scripts/water_source.gd")
 var failed=false
 func _ready():
  call_deferred("_run")
@@ -122,6 +124,47 @@ func _run():
  _check(float(placed.get("remaining_fuel_seconds"))==fuel_after,"empty-handed interaction does not change fuel")
  campfire_world.queue_free()
  placer.queue_free()
+ # Survival meters drain over time, sprint uses stamina, and rest recovers it.
+ var stats=SURVIVAL_STATS.new()
+ add_child(stats)
+ _check(stats.health==100.0 and stats.hunger==100.0 and stats.thirst==100.0,"survival meters start full")
+ var starting_stamina=stats.stamina
+ stats.advance(2.0,true)
+ _check(stats.hunger<100.0 and stats.thirst<100.0,"hunger and thirst drain over time")
+ _check(stats.stamina<starting_stamina,"sprinting consumes stamina")
+ var drained_stamina=stats.stamina
+ stats.advance(2.0,false)
+ _check(stats.stamina>drained_stamina,"stamina recovers when not sprinting")
+ stats.hunger=40.0
+ _check(stats.restore_hunger(24.0)>0.0 and stats.hunger==64.0,"food restores hunger")
+ stats.thirst=35.0
+ _check(stats.restore_thirst(30.0)>0.0 and stats.thirst==65.0,"water restores thirst")
+ stats.hunger=0.0
+ stats.thirst=100.0
+ stats.health=50.0
+ stats.advance(5.0,false)
+ _check(stats.health<50.0,"starvation damages health")
+ stats.queue_free()
+ InventoryManager.clear()
+ _check(InventoryManager.add_item("berries",2),"wild berries can be gathered and stacked")
+ InventoryManager.select_hotbar_slot(0)
+ stats=SURVIVAL_STATS.new()
+ add_child(stats)
+ stats.hunger=40.0
+ stats.thirst=40.0
+ _check(stats.consume_selected_food(),"selected berries can be eaten")
+ _check(InventoryManager.get_count("berries")==1,"eating consumes one berry")
+ _check(stats.hunger==64.0 and stats.thirst==45.0,"berries restore hunger and thirst")
+ var water_world=Spatial.new()
+ add_child(water_world)
+ var spring=WATER_SOURCE.new()
+ water_world.add_child(spring)
+ yield(get_tree(),"idle_frame")
+ actor.test_thirst=30.0
+ _check(spring.interact(actor),"freshwater spring can be used")
+ _check(actor.test_thirst>30.0,"freshwater spring restores thirst")
+ water_world.queue_free()
+ stats.queue_free()
  actor.queue_free()
  InventoryManager.clear()
  if failed:
