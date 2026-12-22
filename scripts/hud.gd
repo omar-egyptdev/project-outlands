@@ -287,8 +287,14 @@ func _process(delta):
   _prompt_label.text = "[E / USE] Eat " + food_name
   return
  var target = _player.get_interaction_target()
- if target != null and target.is_in_group("placeable_ground") and InventoryManager.get_selected_item_id() == "campfire_kit":
+ var selected = InventoryManager.get_selected_item_id()
+ var build_piece = str(InventoryManager.get_selected_item_definition().get("build_piece", ""))
+ if target != null and target.is_in_group("placeable_ground") and selected == "campfire_kit":
   _prompt_label.text = "[E] Place Campfire"
+ elif target != null and target.is_in_group("placeable_ground") and build_piece == "foundation":
+  _prompt_label.text = "[E] Place Wood Foundation"
+ elif target != null and target.is_in_group("foundations") and build_piece == "wall":
+  _prompt_label.text = "[E] Attach Wood Wall"
  elif target != null and target.has_method("interact"):
   var target_name = str(target.get("display_name"))
   if target_name == "":

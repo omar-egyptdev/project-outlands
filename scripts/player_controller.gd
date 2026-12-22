@@ -2,6 +2,7 @@ extends KinematicBody
 const TOOL_VIEW_SCRIPT = preload("res://scripts/first_person_tool_view.gd")
 const CAMPFIRE_PLACER_SCRIPT = preload("res://scripts/campfire_placer.gd")
 const SURVIVAL_STATS_SCRIPT = preload("res://scripts/survival_stats.gd")
+const BUILDING_PLACER_SCRIPT = preload("res://scripts/building_placer.gd")
 export(float) var walk_speed = 5.0
 export(float) var sprint_speed = 7.5
 export(float) var jump_velocity = 4.8
@@ -17,6 +18,7 @@ var _mobile_jump = false
 var _ui_locked = false
 var _tool_view = null
 var _campfire_placer = null
+var _building_placer = null
 var _survival_stats = null
 var _dead = false
 func _ready():
@@ -29,6 +31,8 @@ func _ready():
  $Head/Camera.add_child(_tool_view)
  _campfire_placer = CAMPFIRE_PLACER_SCRIPT.new()
  add_child(_campfire_placer)
+ _building_placer = BUILDING_PLACER_SCRIPT.new()
+ add_child(_building_placer)
  _survival_stats = SURVIVAL_STATS_SCRIPT.new()
  _survival_stats.connect("died",self,"_on_survival_died")
  add_child(_survival_stats)
@@ -165,19 +169,29 @@ func _try_interact():
  _ray.force_raycast_update()
  var target = get_interaction_target()
  var hit = false
- if target != null and target.is_in_group("placeable_ground") and InventoryManager.get_selected_item_id() == "campfire_kit":
-  if _campfire_placer != null:
-   var world = get_tree().current_scene
-   if world == null:
-    world = get_parent()
-   hit = _campfire_placer.place_at(world,_ray.get_collision_point(),self) != null
+ var selected_id = InventoryManager.get_selected_item_id()
+ var selected_definition = InventoryManager.get_selected_item_definition()
+ var build_piece = str(selected_definition.get("build_piece", ""))
+ var world = get_tree().current_scene
+ if world == null:
+  world = get_parent()
+ if target != null and selected_id == "campfire_kit" and target.is_in_group("placeable_ground"):
+  hit = _campfire_placer.place_at(world,_ray.get_collision_point(),self) != null
+ elif target != null and build_piece == "foundation" and target.is_in_group("placeable_ground"):
+  hit = _building_placer.place_foundation(world,_ray.get_collision_point(),self) != null
+ elif target != null and build_piece == "wall" and target.is_in_group("foundations"):
+  hit = _building_placer.place_wall(target,_ray.get_collision_point(),self) != null
  elif target != null and target.has_method("interact"):
   if _tool_view != null:
    _tool_view.play_swing()
   hit = bool(target.interact(self))
  else:
-  if InventoryManager.get_selected_item_id() == "campfire_kit":
+  if selected_id == "campfire_kit":
    show_message("Aim at open terrain to place the Campfire Kit.")
+  elif build_piece == "foundation":
+   show_message("Aim at open terrain to place a wooden foundation.")
+  elif build_piece == "wall":
+   show_message("Aim at an existing foundation to attach a wall.")
   else:
    if _tool_view != null:
     _tool_view.play_swing()

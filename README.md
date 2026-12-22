@@ -26,13 +26,14 @@ The repository has Windows x86 and x86-64 export presets, Android ARMv7 and ARM6
 - Edible Wild Berries restore hunger and a little thirst. A freshwater spring restores thirst.
 - Tool durability: 45 axe hits, 60 pickaxe hits. Durability appears in the hotbar and inventory. Matching-tool hits spend one point; tools break at zero.
 - 24-slot inventory with 99-item material stacks, atomic add/remove, and item details.
-- Field recipes for Fiber Rope, Stone Axe, Stone Pickaxe and Campfire Kit.
+- Field recipes for Fiber Rope, Stone Axe, Stone Pickaxe, Campfire Kit, Wood Foundation Kit and Wood Wall Kit.
+- Grid-aligned wooden foundations and attachable wall panels with collision and duplicate-side protection.
 - Placeable low-poly campfires with a glowing flame, animated firelight, four-minute starting fuel, and wood feeding (+90 seconds per Wood).
 - Crafting validates ingredient costs and output space before consuming materials.
 - Touch joystick, camera drag, jump, use, inventory and crafting.
 - GLES2-compatible 3D materials and mesh primitives.
 
-Building, wildlife, caves, saving and progression remain future gameplay milestones. The project is a playable systems prototype, not a finished commercial game.
+Roofs, doors, building upgrades, wildlife, caves, saving and progression remain future gameplay milestones. The project is a playable systems prototype, not a finished commercial game.
 
 ## Engine setup
 
@@ -56,7 +57,7 @@ GLES2 is configured in `project.godot`. This is still a 3D game with real meshes
 | Crafting | C |
 | Release/capture mouse | Escape |
 
-Look at a tree, rock or bush and press E. Equip the Stone Axe for extra wood or the Stone Pickaxe for extra stone. Craft a Campfire Kit, select it, and aim at open terrain to place a campfire. Look at the campfire and press E with Wood in your inventory to add fuel.
+Look at a tree, rock or bush and press E. Equip the Stone Axe for extra wood or the Stone Pickaxe for extra stone. Craft a Campfire Kit, select it, and aim at open terrain to place a campfire. Look at the campfire and press E with Wood in your inventory to add fuel. Craft a Wood Foundation Kit to place a 3-metre platform on terrain, then craft a Wood Wall Kit and aim at a free side of that foundation to attach a wall.
 
 ## Exporting Windows builds
 
@@ -123,6 +124,7 @@ project-outlands/
 │   └── player.tscn
 ├── scripts/
 │   ├── build_android_templates.sh
+│   ├── building_placer.gd
 │   ├── export_all.sh
 │   ├── first_person_tool_view.gd
 │   ├── crafting_manager.gd
