@@ -311,6 +311,8 @@ func set_inventory_visible(is_visible: bool) -> void:
 
 	_inventory_overlay.visible = is_visible
 	_inventory_window.visible = is_visible
+	if _mobile_controls != null:
+		_mobile_controls.visible = DisplayServer.is_touchscreen_available() and not is_visible
 
 	if is_visible:
 		_refresh_inventory()
