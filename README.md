@@ -39,7 +39,7 @@ The repository has Windows x86 and x86-64 export presets, Android ARMv7 and ARM6
 - Touch joystick, camera drag, jump, use, inventory and crafting.
 - GLES2-compatible 3D materials and mesh primitives.
 
-Roofs, doors, building upgrades, expanded world progression, additional enemy species, advanced combat animations, more biomes, quests and a broader soundscape remain future milestones. The project is an early-access playable prototype, not a finished commercial game. The current SFX are original synthesized game effects, not recorded real-world Foley.
+Roofs, doors, building upgrades, expanded world progression, additional enemy species, advanced combat animations, more biomes, quests and a broader soundscape remain future milestones. The project currently includes a saveable island chapter sequence covering gathering, tool crafting, campfire placement, shelter construction and predator hunts. It remains an early-access playable prototype, not a finished commercial game. The current SFX are original synthesized game effects, not recorded real-world Foley.
 
 ## Engine setup
 

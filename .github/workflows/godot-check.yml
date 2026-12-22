@@ -65,6 +65,27 @@ jobs:
           fi
           grep -q "All inventory, crafting, gathering and durability tests passed." "$RUNNER_TEMP/gameplay-tests.log"
 
+      - name: Validate custom models, sounds and island progression
+        shell: bash
+        run: |
+          set -o pipefail
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 60s xvfb-run -a godot --audio-driver Dummy --path . res://tests/assets_progression_test.tscn 2>&1 | tee "$RUNNER_TEMP/assets-progression-tests.log"
+          if grep -E "SCRIPT ERROR:|ERROR:|FAIL:" "$RUNNER_TEMP/assets-progression-tests.log" | grep -v "tk_rb\\[ofs\\]"; then
+            echo "Asset or progression tests reported an error." >&2
+            exit 1
+          fi
+          grep -q "All custom asset, audio and island progression tests passed." "$RUNNER_TEMP/assets-progression-tests.log"
+
+      - name: Boot the title menu
+        shell: bash
+        run: |
+          set -o pipefail
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 30s xvfb-run -a godot --audio-driver Dummy --path . res://scenes/title_menu.tscn --quit 2>&1 | tee "$RUNNER_TEMP/menu.log"
+          if grep -E "SCRIPT ERROR:|ERROR:" "$RUNNER_TEMP/menu.log" | grep -v "tk_rb\\[ofs\\]"; then
+            echo "Godot reported an error while booting the title menu." >&2
+            exit 1
+          fi
+
       - name: Boot the 3D island scene
         shell: bash
         run: |

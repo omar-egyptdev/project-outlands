@@ -142,8 +142,7 @@ func restore_foundation(parent, world_position, wall_sides):
     foundation.collision_mask = 1
     foundation.translation = world_position
 
-    var mesh = CubeMesh.new()
-    mesh.size = Vector3(3.0, 0.3, 3.0)
+    var mesh = load("res://assets/models/wood_foundation.obj")
     var instance = MeshInstance.new()
     instance.mesh = mesh
     instance.material_override = _wood_material()
@@ -186,8 +185,7 @@ func _restore_wall(foundation, side):
     wall.translation = local_position
     wall.rotation.y = wall_rotation
 
-    var mesh = CubeMesh.new()
-    mesh.size = Vector3(3.0, 2.7, 0.18)
+    var mesh = load("res://assets/models/wood_wall.obj")
     var instance = MeshInstance.new()
     instance.mesh = mesh
     instance.material_override = _wood_material()

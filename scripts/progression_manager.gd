@@ -80,6 +80,13 @@ func export_state():
   "chapter":chapter
  }
 
+func _valid_integer(value, minimum, maximum):
+ var kind = typeof(value)
+ if kind != TYPE_INT and kind != TYPE_REAL:
+  return false
+ var number = float(value)
+ return not is_nan(number) and not is_inf(number) and floor(number) == number and number >= minimum and number <= maximum
+
 func validate_state(data):
  if typeof(data) != TYPE_DICTIONARY:
   return false
@@ -88,13 +95,13 @@ func validate_state(data):
  if typeof(g) != TYPE_DICTIONARY or typeof(c) != TYPE_DICTIONARY:
   return false
  for key in ["wood","stone","fiber"]:
-  if not g.has(key) or typeof(g[key]) != TYPE_INT or int(g[key]) < 0 or int(g[key]) > 1000000:
+  if not g.has(key) or not _valid_integer(g[key], 0, 1000000):
    return false
  for key in ["stone_axe","stone_pickaxe"]:
   if not c.has(key) or typeof(c[key]) != TYPE_BOOL:
    return false
  for key in ["campfires_placed","foundations_placed","walls_placed","predators_defeated","chapter"]:
-  if not data.has(key) or typeof(data[key]) != TYPE_INT or int(data[key]) < 0 or int(data[key]) > 1000000:
+  if not data.has(key) or not _valid_integer(data[key], 0, 1000000):
    return false
  return int(data["chapter"]) <= CHAPTERS.size()
 

@@ -85,6 +85,9 @@ func _add_button(parent,text_value,method_name):
  parent.add_child(button)
  return button
 func _new_expedition():
+ SaveManager.load_on_start = false
+ InventoryManager.clear()
+ ProgressionManager.reset_state()
  get_tree().change_scene("res://scenes/main.tscn")
 func _continue_expedition():
  SaveManager.load_on_start=true

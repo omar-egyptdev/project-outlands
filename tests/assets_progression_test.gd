@@ -1,0 +1,59 @@
+extends Node
+
+func _ready():
+    _test_models_and_texture()
+    _test_sound_effects()
+    _test_chapter_progression()
+    print("All custom asset, audio and island progression tests passed.")
+    get_tree().quit()
+
+func _test_models_and_texture():
+    var paths = [
+        "res://assets/textures/outlands_atlas.png",
+        "res://assets/models/pine_tree.obj",
+        "res://assets/models/rock_deposit.obj",
+        "res://assets/models/fiber_bush.obj",
+        "res://assets/models/berry_bush.obj",
+        "res://assets/models/campfire.obj",
+        "res://assets/models/stone_axe.obj",
+        "res://assets/models/stone_pickaxe.obj",
+        "res://assets/models/wood_foundation.obj",
+        "res://assets/models/wood_wall.obj",
+        "res://assets/models/shore_stalker.obj"
+    ]
+    for path in paths:
+        assert(ResourceLoader.exists(path), "Missing model/texture resource: " + path)
+        assert(load(path) != null, "Could not import model/texture: " + path)
+
+func _test_sound_effects():
+    var sound_ids = ["wood_hit", "stone_hit", "pickup", "footstep", "build_place", "fire_add", "enemy_hit", "enemy_growl"]
+    for sound_id in sound_ids:
+        assert(AudioManager.play(sound_id, -24.0, 1.0), "Could not play sound effect: " + sound_id)
+
+func _test_chapter_progression():
+    ProgressionManager.reset_state()
+    assert(ProgressionManager.chapter == 0)
+    ProgressionManager.record_gather("wood", 8)
+    ProgressionManager.record_gather("stone", 6)
+    ProgressionManager.record_gather("fiber", 4)
+    assert(ProgressionManager.chapter == 1)
+    ProgressionManager.record_craft("stone_axe", "stone_axe", 1)
+    ProgressionManager.record_craft("stone_pickaxe", "stone_pickaxe", 1)
+    assert(ProgressionManager.chapter == 2)
+    ProgressionManager.record_structure("campfire")
+    assert(ProgressionManager.chapter == 3)
+    ProgressionManager.record_structure("foundation")
+    ProgressionManager.record_structure("wall")
+    assert(ProgressionManager.chapter == 4)
+    ProgressionManager.record_predator_defeated()
+    ProgressionManager.record_predator_defeated()
+    ProgressionManager.record_predator_defeated()
+    assert(ProgressionManager.chapter == 5)
+    var saved = ProgressionManager.export_state()
+    assert(ProgressionManager.validate_state(saved))
+    var round_trip = JSON.parse(JSON.print(saved))
+    assert(round_trip.error == OK)
+    assert(ProgressionManager.validate_state(round_trip.result), "Serialized progress validates after JSON round-trip")
+    ProgressionManager.reset_state()
+    assert(ProgressionManager.import_state(saved))
+    assert(ProgressionManager.chapter == 5)
