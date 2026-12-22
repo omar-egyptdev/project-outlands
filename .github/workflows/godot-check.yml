@@ -13,6 +13,7 @@ jobs:
   validate:
     name: Import and boot prototype
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -45,7 +46,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          godot --headless --path . --script res://tests/test_inventory_manager.gd 2>&1 | tee "$RUNNER_TEMP/inventory-tests.log"
+          timeout 60s godot --headless --path . res://tests/inventory_test.tscn 2>&1 | tee "$RUNNER_TEMP/inventory-tests.log"
           if grep -E "SCRIPT ERROR:|ERROR:|FAIL:" "$RUNNER_TEMP/inventory-tests.log"; then
             echo "Inventory regression tests reported an error." >&2
             exit 1
