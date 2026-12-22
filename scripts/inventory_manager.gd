@@ -180,3 +180,18 @@ func clear():
  selected_slot_index = 0
  emit_signal("inventory_changed")
  emit_signal("selected_slot_changed", 0)
+
+func remove_selected_item(amount=1):
+ if amount<=0:
+  return false
+ var slot=get_selected_slot()
+ if slot.empty() or int(slot.get("count",0))<amount:
+  return false
+ var remaining=int(slot.get("count",0))-amount
+ if remaining<=0:
+  _slots[selected_slot_index]={}
+ else:
+  slot["count"]=remaining
+  _slots[selected_slot_index]=slot
+ emit_signal("inventory_changed")
+ return true

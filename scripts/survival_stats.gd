@@ -82,7 +82,7 @@ func consume_selected_food():
     var thirst_restore = int(definition.get("thirst_restore", 0))
     if hunger_restore <= 0 and thirst_restore <= 0:
         return false
-    if not InventoryManager.remove_item(item_id, 1):
+    if not InventoryManager.remove_selected_item(1):
         return false
     restore_hunger(hunger_restore)
     restore_thirst(thirst_restore)
