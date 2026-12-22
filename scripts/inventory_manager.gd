@@ -195,3 +195,50 @@ func remove_selected_item(amount=1):
   _slots[selected_slot_index]=slot
  emit_signal("inventory_changed")
  return true
+
+
+func validate_state(data):
+    if typeof(data) != TYPE_DICTIONARY:
+        return false
+    var saved_slots = data.get("slots", [])
+    if typeof(saved_slots) != TYPE_ARRAY or saved_slots.size() != SLOT_COUNT:
+        return false
+    var selected = int(data.get("selected_slot_index", -1))
+    if selected < 0 or selected >= SLOT_COUNT:
+        return false
+    for slot in saved_slots:
+        if typeof(slot) != TYPE_DICTIONARY:
+            return false
+        if slot.empty():
+            continue
+        var item_id = str(slot.get("item_id", ""))
+        if not ItemDatabase.has_item(item_id):
+            return false
+        var definition = ItemDatabase.get_definition(item_id)
+        var count = int(slot.get("count", 0))
+        var maximum_stack = max(1, int(definition.get("max_stack", DEFAULT_MAX_STACK)))
+        if count <= 0 or count > maximum_stack:
+            return false
+        var maximum_durability = int(definition.get("max_durability", 0))
+        if maximum_durability > 0:
+            var durability = int(slot.get("durability", maximum_durability))
+            if count != 1 or durability <= 0 or durability > maximum_durability:
+                return false
+    return true
+
+
+func export_state():
+    return {
+        "selected_slot_index": selected_slot_index,
+        "slots": get_slots()
+    }
+
+
+func import_state(data):
+    if not validate_state(data):
+        return false
+    _slots = data["slots"].duplicate(true)
+    selected_slot_index = int(data["selected_slot_index"])
+    emit_signal("inventory_changed")
+    emit_signal("selected_slot_changed", selected_slot_index)
+    return true

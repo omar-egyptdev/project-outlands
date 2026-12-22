@@ -5,6 +5,7 @@ const CAMPFIRE_PLACER=preload("res://scripts/campfire_placer.gd")
 const SURVIVAL_STATS=preload("res://scripts/survival_stats.gd")
 const WATER_SOURCE=preload("res://scripts/water_source.gd")
 const BUILDING_PLACER=preload("res://scripts/building_placer.gd")
+const CAMPFIRE=preload("res://scripts/campfire.gd")
 var failed=false
 func _ready():
  call_deferred("_run")
@@ -196,6 +197,72 @@ func _run():
  _check(actor.test_thirst>30.0,"freshwater spring restores thirst")
  water_world.queue_free()
  stats.queue_free()
+ yield(get_tree(),"idle_frame")
+
+ # Save and restore a complete local session, including tool condition and placed objects.
+ var save_world = Spatial.new()
+ add_child(save_world)
+ remove_child(actor)
+ save_world.add_child(actor)
+ actor.translation = Vector3(7.5, 4.0, -12.0)
+ actor.test_survival = {"health": 74.0, "hunger": 53.0, "thirst": 61.0, "stamina": 29.0}
+ InventoryManager.clear()
+ _check(InventoryManager.add_item("stone_axe", 1), "save test adds a durable axe")
+ InventoryManager.select_hotbar_slot(0)
+ _check(InventoryManager.damage_selected_item(11), "save test damages the axe")
+ _check(InventoryManager.add_item("berries", 4), "save test adds a food stack")
+ InventoryManager.select_slot(1)
+
+ var save_fire = CAMPFIRE.new()
+ save_fire.translation = Vector3(2.0, 0.5, 3.0)
+ save_fire.remaining_fuel_seconds = 137.5
+ save_world.add_child(save_fire)
+ var save_builder = BUILDING_PLACER.new()
+ add_child(save_builder)
+ var save_foundation = save_builder.restore_foundation(save_world, Vector3(9.0, 1.0, 6.0), ["north", "east"])
+ _check(save_foundation != null, "save test creates a foundation with two walls")
+ var test_save_path = "user://outlands-ci-save.json"
+ _check(SaveManager.save_game(actor, test_save_path, save_world), "game session saves to JSON")
+
+ InventoryManager.clear()
+ actor.translation = Vector3.ZERO
+ actor.test_survival = {"health": 10.0, "hunger": 10.0, "thirst": 10.0, "stamina": 10.0}
+ _check(SaveManager.load_game(actor, test_save_path, save_world), "game session loads from JSON")
+ _check(actor.translation.distance_to(Vector3(7.5, 4.0, -12.0)) < 0.001, "player position is restored")
+ _check(InventoryManager.get_slot(0).get("item_id", "") == "stone_axe", "saved axe returns to its original slot")
+ _check(int(InventoryManager.get_slot(0).get("durability", 0)) == 34, "tool durability survives save/load")
+ _check(InventoryManager.get_count("berries") == 4, "food inventory survives save/load")
+ _check(InventoryManager.selected_slot_index == 1, "selected inventory slot is restored")
+ _check(float(actor.test_survival.get("health", 0)) == 74.0, "health is restored")
+ _check(float(actor.test_survival.get("hunger", 0)) == 53.0, "hunger is restored")
+ _check(float(actor.test_survival.get("thirst", 0)) == 61.0, "thirst is restored")
+ _check(float(actor.test_survival.get("stamina", 0)) == 29.0, "stamina is restored")
+
+ var restored_fires = get_tree().get_nodes_in_group("campfires")
+ var restored_foundations = get_tree().get_nodes_in_group("foundations")
+ _check(restored_fires.size() == 1, "placed campfire is recreated")
+ _check(restored_foundations.size() == 1, "placed foundation is recreated")
+ if restored_fires.size() == 1:
+  _check(abs(float(restored_fires[0].get("remaining_fuel_seconds")) - 137.5) < 0.01, "campfire fuel is restored")
+ if restored_foundations.size() == 1:
+  var restored_walls = 0
+  for child in restored_foundations[0].get_children():
+   if child.is_in_group("building_walls"):
+    restored_walls += 1
+  _check(restored_walls == 2, "foundation wall attachments are restored")
+
+ var bad_save = File.new()
+ bad_save.open(test_save_path, File.WRITE)
+ bad_save.store_string("{invalid")
+ bad_save.close()
+ InventoryManager.add_item("wood", 2)
+ _check(not SaveManager.load_game(actor, test_save_path, save_world), "corrupt save is rejected")
+ _check(InventoryManager.get_count("wood") == 2, "corrupt save does not overwrite live inventory")
+ Directory.new().remove(test_save_path)
+
+ save_builder.queue_free()
+ save_world.queue_free()
+ yield(get_tree(),"idle_frame")
  actor.queue_free()
  InventoryManager.clear()
  if failed:

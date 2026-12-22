@@ -127,3 +127,74 @@ func _wood_material():
 func _message(actor, value):
     if actor != null and actor.has_method("show_message"):
         actor.call("show_message", value)
+
+
+func restore_foundation(parent, world_position, wall_sides):
+    if parent == null or not (parent is Spatial):
+        return null
+    var foundation = StaticBody.new()
+    foundation.name = "WoodFoundation"
+    foundation.add_to_group("foundations")
+    foundation.add_to_group("placeable_ground")
+    foundation.collision_layer = 1
+    foundation.collision_mask = 1
+    foundation.translation = world_position
+
+    var mesh = CubeMesh.new()
+    mesh.size = Vector3(3.0, 0.3, 3.0)
+    var instance = MeshInstance.new()
+    instance.mesh = mesh
+    instance.material_override = _wood_material()
+    foundation.add_child(instance)
+
+    var collision = CollisionShape.new()
+    var shape = BoxShape.new()
+    shape.extents = Vector3(1.5, 0.15, 1.5)
+    collision.shape = shape
+    foundation.add_child(collision)
+    parent.add_child(foundation)
+
+    for side in wall_sides:
+        _restore_wall(foundation, str(side))
+    return foundation
+
+
+func _restore_wall(foundation, side):
+    var local_position = Vector3.ZERO
+    var wall_rotation = 0.0
+    if side == "east":
+        local_position = Vector3(1.5, 1.5, 0.0)
+        wall_rotation = PI * 0.5
+    elif side == "west":
+        local_position = Vector3(-1.5, 1.5, 0.0)
+        wall_rotation = PI * 0.5
+    elif side == "south":
+        local_position = Vector3(0.0, 1.5, 1.5)
+    elif side == "north":
+        local_position = Vector3(0.0, 1.5, -1.5)
+    else:
+        return null
+
+    var wall = StaticBody.new()
+    wall.name = "WoodWall"
+    wall.add_to_group("building_walls")
+    wall.collision_layer = 1
+    wall.collision_mask = 1
+    wall.set_meta("side", side)
+    wall.translation = local_position
+    wall.rotation.y = wall_rotation
+
+    var mesh = CubeMesh.new()
+    mesh.size = Vector3(3.0, 2.7, 0.18)
+    var instance = MeshInstance.new()
+    instance.mesh = mesh
+    instance.material_override = _wood_material()
+    wall.add_child(instance)
+
+    var collision = CollisionShape.new()
+    var shape = BoxShape.new()
+    shape.extents = Vector3(1.5, 1.35, 0.09)
+    collision.shape = shape
+    wall.add_child(collision)
+    foundation.add_child(wall)
+    return wall

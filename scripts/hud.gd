@@ -203,6 +203,16 @@ func _create_inventory():
  var help = _make_label("Tools spend one durability per successful matching-tool hit and break at zero. Eat berries and drink from the spring to survive.", 12, Color(0.66, 0.73, 0.65))
  help.autowrap = true
  right.add_child(help)
+ var save_button = Button.new()
+ save_button.text = "SAVE GAME  [F5]"
+ save_button.rect_min_size = Vector2(0, 40)
+ save_button.connect("pressed", self, "_on_save_pressed")
+ right.add_child(save_button)
+ var load_button = Button.new()
+ load_button.text = "LOAD GAME  [F9]"
+ load_button.rect_min_size = Vector2(0, 40)
+ load_button.connect("pressed", self, "_on_load_pressed")
+ right.add_child(load_button)
  var close = Button.new()
  close.text = "CLOSE  [TAB / ESC]"
  close.rect_min_size = Vector2(0, 42)
@@ -439,3 +449,14 @@ func _update_selected_details():
   _detail_count.text = "Quantity: %d" % int(slot.get("count", 0))
  _detail_category.text = str(definition.get("category", "Item"))
  _detail_description.text = str(definition.get("description", "No description available."))
+
+
+func _on_save_pressed():
+ if _player != null:
+  _player.save_game()
+
+
+func _on_load_pressed():
+ if _player != null:
+  _player.load_game()
+  _refresh_inventory()

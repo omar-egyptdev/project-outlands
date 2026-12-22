@@ -64,6 +64,14 @@ func _unhandled_input(event):
   _hud.toggle_crafting()
   get_tree().set_input_as_handled()
   return
+ if event is InputEventKey and event.pressed and not event.echo and event.scancode == KEY_F5:
+  save_game()
+  get_tree().set_input_as_handled()
+  return
+ if event is InputEventKey and event.pressed and not event.echo and event.scancode == KEY_F9:
+  load_game()
+  get_tree().set_input_as_handled()
+  return
  if _ui_locked:
   return
  for i in range(InventoryManager.HOTBAR_SLOT_COUNT):
@@ -202,3 +210,43 @@ func _on_survival_died():
  _dead = true
  set_ui_locked(true)
  show_message("You died. Press R or tap USE to restart.")
+
+
+func get_survival_state():
+ return _survival_stats.export_state()
+
+
+func validate_survival_state(data):
+ return _survival_stats != null and _survival_stats.validate_state(data)
+
+
+func set_survival_state(data):
+ if _survival_stats == null or not _survival_stats.import_state(data):
+  return false
+ _dead = _survival_stats.is_dead()
+ return true
+
+
+func reset_after_load():
+ velocity = Vector3.ZERO
+ _mobile_movement = Vector2.ZERO
+ _mobile_jump = false
+ set_ui_locked(_dead)
+
+
+func save_game():
+ var saved = SaveManager.save_game(self)
+ if saved:
+  show_message("Game saved.")
+ else:
+  show_message("Save failed: " + SaveManager.last_error)
+ return saved
+
+
+func load_game():
+ var loaded = SaveManager.load_game(self)
+ if loaded:
+  show_message("Game loaded.")
+ else:
+  show_message("Load failed: " + SaveManager.last_error)
+ return loaded

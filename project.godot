@@ -10,6 +10,7 @@ ItemDatabase="*res://scripts/item_database.gd"
 RecipeDatabase="*res://scripts/recipe_database.gd"
 InventoryManager="*res://scripts/inventory_manager.gd"
 CraftingManager="*res://scripts/crafting_manager.gd"
+SaveManager="*res://scripts/save_manager.gd"
 [display]
 window/size/width=1280
 window/size/height=720

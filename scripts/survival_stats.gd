@@ -95,3 +95,41 @@ func get_summary():
         int(round(thirst)),
         int(round(stamina))
     ]
+
+
+func validate_state(data):
+    if typeof(data) != TYPE_DICTIONARY:
+        return false
+    for key in ["health", "hunger", "thirst", "stamina"]:
+        if not data.has(key):
+            return false
+        var kind = typeof(data[key])
+        if kind != TYPE_INT and kind != TYPE_REAL:
+            return false
+        var value = float(data[key])
+        if value < 0.0 or value > MAX_VALUE or is_nan(value) or is_inf(value):
+            return false
+    return true
+
+
+func export_state():
+    return {
+        "health": health,
+        "hunger": hunger,
+        "thirst": thirst,
+        "stamina": stamina
+    }
+
+
+func import_state(data):
+    if not validate_state(data):
+        return false
+    health = float(data["health"])
+    hunger = float(data["hunger"])
+    thirst = float(data["thirst"])
+    stamina = float(data["stamina"])
+    _dead = health <= 0.0
+    emit_signal("changed")
+    if _dead:
+        emit_signal("died")
+    return true
