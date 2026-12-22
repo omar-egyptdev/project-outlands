@@ -1,0 +1,21 @@
+# Godot editor cache and generated metadata
+.godot/
+
+# Exported builds
+/export/
+/build/
+*.apk
+*.aab
+*.pck
+
+# Local signing material — never commit Android keystores or passwords
+*.keystore
+*.jks
+.env
+.env.*
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+*.swp
+*.tmp
