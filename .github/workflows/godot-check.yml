@@ -42,16 +42,16 @@ jobs:
             exit 1
           fi
 
-      - name: Run inventory regression tests
+      - name: Run inventory and crafting regression tests
         shell: bash
         run: |
           set -o pipefail
-          timeout 60s godot --headless --path . res://tests/inventory_test.tscn 2>&1 | tee "$RUNNER_TEMP/inventory-tests.log"
-          if grep -E "SCRIPT ERROR:|ERROR:|FAIL:" "$RUNNER_TEMP/inventory-tests.log"; then
-            echo "Inventory regression tests reported an error." >&2
+          timeout 60s godot --headless --path . res://tests/inventory_test.tscn 2>&1 | tee "$RUNNER_TEMP/gameplay-tests.log"
+          if grep -E "SCRIPT ERROR:|ERROR:|FAIL:" "$RUNNER_TEMP/gameplay-tests.log"; then
+            echo "Gameplay regression tests reported an error." >&2
             exit 1
           fi
-          grep -q "All inventory tests passed." "$RUNNER_TEMP/inventory-tests.log"
+          grep -q "All inventory and crafting tests passed." "$RUNNER_TEMP/gameplay-tests.log"
 
       - name: Boot the main scene headlessly
         shell: bash
