@@ -1,690 +1,428 @@
 extends CanvasLayer
 
-## Runtime HUD, six-slot hotbar, 24-slot inventory, and field-crafting screen.
+const MOBILE_CONTROLS_SCRIPT = preload("res://scripts/mobile_controls.gd")
 
-const MOBILE_CONTROLS_SCRIPT: Script = preload("res://scripts/mobile_controls.gd")
+var _player = null
+var _root = null
+var _inventory_label = null
+var _prompt_label = null
+var _message_label = null
+var _crosshair = null
+var _mobile_controls = null
+var _hotbar_buttons = []
+var _equipped_label = null
+var _inventory_overlay = null
+var _inventory_window = null
+var _inventory_buttons = []
+var _detail_name = null
+var _detail_count = null
+var _detail_category = null
+var _detail_description = null
+var _crafting_window = null
+var _craft_recipe_ids = []
+var _craft_requirement_labels = []
+var _craft_buttons = []
+var _active_panel = ""
+var _message_time = 0.0
+var _feedback_time = 0.0
+var _feedback_color = Color(1, 1, 1, 1)
 
-var _player: CharacterBody3D
-var _inventory_panel: PanelContainer
-var _inventory_label: Label
-var _prompt_label: Label
-var _message_label: Label
-var _mobile_controls: Control
-var _crosshair: Label
-var _crosshair_tween: Tween
-
-var _hotbar_buttons: Array[Button] = []
-var _equipped_label: Label
-
-var _inventory_overlay: ColorRect
-var _inventory_window: PanelContainer
-var _inventory_grid: GridContainer
-var _inventory_buttons: Array[Button] = []
-var _detail_name: Label
-var _detail_count: Label
-var _detail_category: Label
-var _detail_description: Label
-
-var _crafting_window: PanelContainer
-var _crafting_rows: VBoxContainer
-var _craft_recipe_ids: Array[StringName] = []
-var _craft_requirement_labels: Array[Label] = []
-var _craft_buttons: Array[Button] = []
-
-var _active_panel: StringName = &""
-var _message_time: float = 0.0
-
-
-func _ready() -> void:
-	var root := Control.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(root)
-
-	_create_resource_counter(root)
-	_create_crosshair(root)
-	_create_prompt(root)
-	_create_message(root)
-
-	# Mobile gesture controls are added before buttons so the hotbar and menus
-	# remain clickable above the transparent full-screen touch surface.
-	_mobile_controls = MOBILE_CONTROLS_SCRIPT.new() as Control
-	root.add_child(_mobile_controls)
-	_mobile_controls.connect("inventory_pressed", Callable(self, "toggle_inventory"))
-	_mobile_controls.connect("crafting_pressed", Callable(self, "toggle_crafting"))
-
-	_create_hotbar(root)
-	_create_controls_hint(root)
-	_create_inventory(root)
-	_create_crafting(root)
-
-	InventoryManager.inventory_changed.connect(_refresh_inventory)
-	InventoryManager.selected_slot_changed.connect(_on_selected_slot_changed)
+func _ready():
+	_root = Control.new()
+	_root.anchor_right = 1
+	_root.anchor_bottom = 1
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_root)
+	_create_resource_counter()
+	_create_crosshair()
+	_create_prompt()
+	_create_message()
+	_mobile_controls = MOBILE_CONTROLS_SCRIPT.new()
+	_root.add_child(_mobile_controls)
+	_mobile_controls.connect("inventory_pressed", self, "toggle_inventory")
+	_mobile_controls.connect("crafting_pressed", self, "toggle_crafting")
+	_create_hotbar()
+	_create_controls_hint()
+	_create_inventory()
+	_create_crafting()
+	InventoryManager.connect("inventory_changed", self, "_refresh_inventory")
+	InventoryManager.connect("selected_slot_changed", self, "_on_selected_slot_changed")
 	_refresh_inventory()
 
+func _make_label(value, font_size, color):
+	var label = Label.new()
+	label.text = value
+	label.add_color_override("font_color", color)
+	label.add_font_size_override("font_size", font_size)
+	return label
 
-func _create_resource_counter(root: Control) -> void:
-	_inventory_panel = PanelContainer.new()
-	_inventory_panel.position = Vector2(18.0, 18.0)
-	_inventory_panel.custom_minimum_size = Vector2(360.0, 94.0)
-	_inventory_panel.add_theme_stylebox_override(
-		"panel",
-		_make_panel_style(Color(0.035, 0.055, 0.055, 0.78), Color(0.66, 0.76, 0.62, 0.38))
-	)
-	root.add_child(_inventory_panel)
+func _create_resource_counter():
+	var panel = PanelContainer.new()
+	panel.rect_position = Vector2(18, 18)
+	panel.rect_min_size = Vector2(360, 86)
+	_root.add_child(panel)
+	var column = VBoxContainer.new()
+	panel.add_child(column)
+	column.add_child(_make_label("OUTLANDS  /  RESOURCES", 13, Color(0.80, 0.87, 0.72)))
+	_inventory_label = _make_label("", 16, Color(0.96, 0.96, 0.88))
+	column.add_child(_inventory_label)
 
-	var inventory_column := VBoxContainer.new()
-	_inventory_panel.add_child(inventory_column)
+func _create_crosshair():
+	_crosshair = _make_label("+", 24, Color(1, 1, 1, 0.9))
+	_crosshair.anchor_left = 0.5
+	_crosshair.anchor_right = 0.5
+	_crosshair.anchor_top = 0.5
+	_crosshair.anchor_bottom = 0.5
+	_crosshair.margin_left = -8
+	_crosshair.margin_right = 8
+	_crosshair.margin_top = -18
+	_crosshair.margin_bottom = 18
+	_crosshair.align = Label.ALIGN_CENTER
+	_root.add_child(_crosshair)
 
-	var title := Label.new()
-	title.text = "OUTLANDS  /  RESOURCES"
-	title.add_theme_color_override("font_color", Color(0.80, 0.87, 0.72))
-	title.add_theme_font_size_override("font_size", 13)
-	inventory_column.add_child(title)
+func _create_prompt():
+	_prompt_label = _make_label("", 16, Color(0.98, 0.96, 0.86))
+	_prompt_label.anchor_left = 0.5
+	_prompt_label.anchor_right = 0.5
+	_prompt_label.anchor_top = 1
+	_prompt_label.anchor_bottom = 1
+	_prompt_label.margin_left = -310
+	_prompt_label.margin_right = 310
+	_prompt_label.margin_top = -150
+	_prompt_label.margin_bottom = -122
+	_prompt_label.align = Label.ALIGN_CENTER
+	_root.add_child(_prompt_label)
 
-	_inventory_label = Label.new()
-	_inventory_label.add_theme_color_override("font_color", Color(0.96, 0.96, 0.88))
-	_inventory_label.add_theme_font_size_override("font_size", 16)
-	inventory_column.add_child(_inventory_label)
-
-
-func _create_crosshair(root: Control) -> void:
-	_crosshair = Label.new()
-	_crosshair.text = "+"
-	_crosshair.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.9))
-	_crosshair.add_theme_font_size_override("font_size", 24)
-	_crosshair.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_crosshair.offset_left = -8.0
-	_crosshair.offset_top = -18.0
-	_crosshair.offset_right = 8.0
-	_crosshair.offset_bottom = 18.0
-	_crosshair.pivot_offset = Vector2(8.0, 18.0)
-	_crosshair.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	root.add_child(_crosshair)
-
-
-func _create_prompt(root: Control) -> void:
-	_prompt_label = Label.new()
-	_prompt_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_prompt_label.offset_left = -310.0
-	_prompt_label.offset_top = -150.0
-	_prompt_label.offset_right = 310.0
-	_prompt_label.offset_bottom = -122.0
-	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt_label.add_theme_color_override("font_color", Color(0.98, 0.96, 0.86))
-	_prompt_label.add_theme_font_size_override("font_size", 16)
-	root.add_child(_prompt_label)
-
-
-func _create_message(root: Control) -> void:
-	_message_label = Label.new()
-	_message_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_message_label.offset_left = -320.0
-	_message_label.offset_top = -185.0
-	_message_label.offset_right = 320.0
-	_message_label.offset_bottom = -157.0
-	_message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_message_label.add_theme_color_override("font_color", Color(0.84, 0.94, 0.78))
-	_message_label.add_theme_font_size_override("font_size", 16)
+func _create_message():
+	_message_label = _make_label("", 16, Color(0.84, 0.94, 0.78))
+	_message_label.anchor_left = 0.5
+	_message_label.anchor_right = 0.5
+	_message_label.anchor_top = 1
+	_message_label.anchor_bottom = 1
+	_message_label.margin_left = -320
+	_message_label.margin_right = 320
+	_message_label.margin_top = -185
+	_message_label.margin_bottom = -157
+	_message_label.align = Label.ALIGN_CENTER
 	_message_label.visible = false
-	root.add_child(_message_label)
+	_root.add_child(_message_label)
 
-
-func _create_hotbar(root: Control) -> void:
-	var hotbar_panel := PanelContainer.new()
-	hotbar_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	hotbar_panel.offset_left = -254.0
-	hotbar_panel.offset_top = -106.0
-	hotbar_panel.offset_right = 254.0
-	hotbar_panel.offset_bottom = -12.0
-	hotbar_panel.add_theme_stylebox_override(
-		"panel",
-		_make_panel_style(Color(0.025, 0.04, 0.04, 0.86), Color(0.70, 0.78, 0.64, 0.52))
-	)
-	root.add_child(hotbar_panel)
-
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 3)
-	hotbar_panel.add_child(column)
-
-	_equipped_label = Label.new()
-	_equipped_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_equipped_label.add_theme_color_override("font_color", Color(0.85, 0.91, 0.78))
-	_equipped_label.add_theme_font_size_override("font_size", 11)
+func _create_hotbar():
+	var panel = PanelContainer.new()
+	panel.anchor_left = 0.5
+	panel.anchor_right = 0.5
+	panel.anchor_top = 1
+	panel.anchor_bottom = 1
+	panel.margin_left = -254
+	panel.margin_right = 254
+	panel.margin_top = -106
+	panel.margin_bottom = -12
+	_root.add_child(panel)
+	var column = VBoxContainer.new()
+	panel.add_child(column)
+	_equipped_label = _make_label("", 11, Color(0.85, 0.91, 0.78))
+	_equipped_label.align = Label.ALIGN_CENTER
 	column.add_child(_equipped_label)
-
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 5)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var row = HBoxContainer.new()
+	row.set("custom_constants/separation", 5)
 	column.add_child(row)
-
 	for index in range(InventoryManager.HOTBAR_SLOT_COUNT):
-		var slot_button := Button.new()
-		slot_button.custom_minimum_size = Vector2(75.0, 60.0)
-		slot_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		slot_button.toggle_mode = true
-		slot_button.add_theme_font_size_override("font_size", 11)
-		slot_button.add_theme_color_override("font_color", Color(0.94, 0.95, 0.88))
-		slot_button.add_theme_stylebox_override(
-			"normal",
-			_make_panel_style(Color(0.10, 0.13, 0.11, 0.96), Color(0.36, 0.44, 0.36, 0.72))
-		)
-		slot_button.add_theme_stylebox_override(
-			"hover",
-			_make_panel_style(Color(0.15, 0.19, 0.15, 0.98), Color(0.67, 0.77, 0.58, 0.9))
-		)
-		slot_button.add_theme_stylebox_override(
-			"pressed",
-			_make_panel_style(Color(0.20, 0.27, 0.18, 1.0), Color(0.82, 0.88, 0.65, 1.0))
-		)
-		slot_button.pressed.connect(_on_hotbar_slot_pressed.bind(index))
-		row.add_child(slot_button)
-		_hotbar_buttons.append(slot_button)
+		var button = Button.new()
+		button.rect_min_size = Vector2(75, 58)
+		button.toggle_mode = true
+		button.add_font_size_override("font_size", 11)
+		button.connect("pressed", self, "_on_hotbar_slot_pressed", [index])
+		row.add_child(button)
+		_hotbar_buttons.append(button)
 
+func _create_controls_hint():
+	var hint = _make_label("WASD Move  •  Mouse Look  •  E Gather  •  Space Jump  •  Shift Sprint  •  1–6 Hotbar  •  Tab Inventory  •  C Craft", 11, Color(0.93, 0.94, 0.88, 0.70))
+	hint.anchor_right = 1
+	hint.margin_left = 340
+	hint.margin_right = -20
+	hint.margin_top = 18
+	hint.margin_bottom = 42
+	hint.align = Label.ALIGN_RIGHT
+	_root.add_child(hint)
 
-func _create_controls_hint(root: Control) -> void:
-	var controls_hint := Label.new()
-	controls_hint.text = "WASD Move  •  Mouse Look  •  E Gather  •  Space Jump  •  Shift Sprint  •  1–6 Hotbar  •  Tab Inventory  •  C Craft"
-	controls_hint.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	controls_hint.offset_left = 340.0
-	controls_hint.offset_top = 18.0
-	controls_hint.offset_right = -20.0
-	controls_hint.offset_bottom = 42.0
-	controls_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	controls_hint.add_theme_color_override("font_color", Color(0.93, 0.94, 0.88, 0.70))
-	controls_hint.add_theme_font_size_override("font_size", 11)
-	root.add_child(controls_hint)
-
-
-func _create_inventory(root: Control) -> void:
+func _create_inventory():
 	_inventory_overlay = ColorRect.new()
 	_inventory_overlay.color = Color(0.015, 0.025, 0.025, 0.72)
-	_inventory_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_inventory_overlay.anchor_right = 1
+	_inventory_overlay.anchor_bottom = 1
 	_inventory_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	_inventory_overlay.visible = false
-	root.add_child(_inventory_overlay)
+	_root.add_child(_inventory_overlay)
 
 	_inventory_window = PanelContainer.new()
-	_inventory_window.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_inventory_window.offset_left = -430.0
-	_inventory_window.offset_top = -275.0
-	_inventory_window.offset_right = 430.0
-	_inventory_window.offset_bottom = 275.0
-	_inventory_window.add_theme_stylebox_override(
-		"panel",
-		_make_panel_style(Color(0.055, 0.075, 0.067, 0.98), Color(0.66, 0.76, 0.62, 0.62))
-	)
+	_inventory_window.anchor_left = 0.5
+	_inventory_window.anchor_right = 0.5
+	_inventory_window.anchor_top = 0.5
+	_inventory_window.anchor_bottom = 0.5
+	_inventory_window.margin_left = -430
+	_inventory_window.margin_right = 430
+	_inventory_window.margin_top = -275
+	_inventory_window.margin_bottom = 275
 	_inventory_window.visible = false
-	root.add_child(_inventory_window)
+	_root.add_child(_inventory_window)
 
-	var layout := HBoxContainer.new()
-	layout.add_theme_constant_override("separation", 18)
+	var layout = HBoxContainer.new()
+	layout.set("custom_constants/separation", 18)
 	_inventory_window.add_child(layout)
-
-	var left_column := VBoxContainer.new()
-	left_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	layout.add_child(left_column)
-
-	var heading := Label.new()
-	heading.text = "INVENTORY"
-	heading.add_theme_color_override("font_color", Color(0.85, 0.91, 0.78))
-	heading.add_theme_font_size_override("font_size", 22)
-	left_column.add_child(heading)
-
-	var subheading := Label.new()
-	subheading.text = "24 SLOTS  /  SELECT AN ITEM"
-	subheading.add_theme_color_override("font_color", Color(0.67, 0.75, 0.67))
-	subheading.add_theme_font_size_override("font_size", 12)
-	left_column.add_child(subheading)
-
-	_inventory_grid = GridContainer.new()
-	_inventory_grid.columns = 6
-	_inventory_grid.add_theme_constant_override("h_separation", 7)
-	_inventory_grid.add_theme_constant_override("v_separation", 7)
-	_inventory_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	left_column.add_child(_inventory_grid)
-
+	var left = VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	layout.add_child(left)
+	left.add_child(_make_label("INVENTORY", 22, Color(0.85, 0.91, 0.78)))
+	left.add_child(_make_label("24 SLOTS  /  SELECT AN ITEM", 12, Color(0.67, 0.75, 0.67)))
+	var grid = GridContainer.new()
+	grid.columns = 6
+	grid.set("custom_constants/hseparation", 7)
+	grid.set("custom_constants/vseparation", 7)
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left.add_child(grid)
 	for index in range(InventoryManager.SLOT_COUNT):
-		var slot_button := Button.new()
-		slot_button.custom_minimum_size = Vector2(82.0, 76.0)
-		slot_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		slot_button.toggle_mode = true
-		slot_button.add_theme_font_size_override("font_size", 13)
-		slot_button.add_theme_color_override("font_color", Color(0.94, 0.95, 0.88))
-		slot_button.add_theme_color_override("font_hover_color", Color(1, 1, 1, 1))
-		slot_button.add_theme_stylebox_override(
-			"normal",
-			_make_panel_style(Color(0.10, 0.13, 0.11, 0.96), Color(0.36, 0.44, 0.36, 0.65))
-		)
-		slot_button.add_theme_stylebox_override(
-			"hover",
-			_make_panel_style(Color(0.15, 0.19, 0.15, 0.98), Color(0.67, 0.77, 0.58, 0.9))
-		)
-		slot_button.add_theme_stylebox_override(
-			"pressed",
-			_make_panel_style(Color(0.20, 0.27, 0.18, 1.0), Color(0.82, 0.88, 0.65, 1.0))
-		)
-		slot_button.pressed.connect(_on_inventory_slot_pressed.bind(index))
-		_inventory_grid.add_child(slot_button)
-		_inventory_buttons.append(slot_button)
+		var button = Button.new()
+		button.rect_min_size = Vector2(82, 72)
+		button.toggle_mode = true
+		button.add_font_size_override("font_size", 12)
+		button.connect("pressed", self, "_on_inventory_slot_pressed", [index])
+		grid.add_child(button)
+		_inventory_buttons.append(button)
 
-	var right_column := VBoxContainer.new()
-	right_column.custom_minimum_size = Vector2(235.0, 0.0)
-	right_column.add_theme_constant_override("separation", 12)
-	layout.add_child(right_column)
-
-	var details_heading := Label.new()
-	details_heading.text = "ITEM DETAILS"
-	details_heading.add_theme_color_override("font_color", Color(0.85, 0.91, 0.78))
-	details_heading.add_theme_font_size_override("font_size", 17)
-	right_column.add_child(details_heading)
-
-	_detail_name = Label.new()
-	_detail_name.text = "Empty slot"
-	_detail_name.add_theme_color_override("font_color", Color(0.98, 0.95, 0.82))
-	_detail_name.add_theme_font_size_override("font_size", 20)
-	_detail_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	right_column.add_child(_detail_name)
-
-	_detail_count = Label.new()
-	_detail_count.add_theme_color_override("font_color", Color(0.80, 0.88, 0.72))
-	_detail_count.add_theme_font_size_override("font_size", 15)
-	right_column.add_child(_detail_count)
-
-	_detail_category = Label.new()
-	_detail_category.add_theme_color_override("font_color", Color(0.68, 0.76, 0.68))
-	_detail_category.add_theme_font_size_override("font_size", 13)
-	right_column.add_child(_detail_category)
-
-	_detail_description = Label.new()
-	_detail_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_detail_description.add_theme_color_override("font_color", Color(0.83, 0.86, 0.80))
+	var right = VBoxContainer.new()
+	right.rect_min_size = Vector2(235, 0)
+	right.set("custom_constants/separation", 10)
+	layout.add_child(right)
+	right.add_child(_make_label("ITEM DETAILS", 17, Color(0.85, 0.91, 0.78)))
+	_detail_name = _make_label("Empty slot", 20, Color(0.98, 0.95, 0.82))
+	_detail_name.autowrap = true
+	right.add_child(_detail_name)
+	_detail_count = _make_label("Quantity: 0", 15, Color(0.80, 0.88, 0.72))
+	right.add_child(_detail_count)
+	_detail_category = _make_label("—", 13, Color(0.68, 0.76, 0.68))
+	right.add_child(_detail_category)
+	_detail_description = _make_label("Gather materials around the island to fill your inventory.", 13, Color(0.83, 0.86, 0.80))
+	_detail_description.autowrap = true
 	_detail_description.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right_column.add_child(_detail_description)
+	right.add_child(_detail_description)
+	var help = _make_label("Tools spend one durability per successful matching-tool hit and break at zero.", 12, Color(0.66, 0.73, 0.65))
+	help.autowrap = true
+	right.add_child(help)
+	var close = Button.new()
+	close.text = "CLOSE  [TAB / ESC]"
+	close.rect_min_size = Vector2(0, 42)
+	close.connect("pressed", self, "toggle_inventory")
+	right.add_child(close)
 
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right_column.add_child(spacer)
-
-	var help := Label.new()
-	help.text = "Tools lose one durability on each successful matching-tool hit. Broken tools disappear."
-	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	help.add_theme_color_override("font_color", Color(0.66, 0.73, 0.65))
-	help.add_theme_font_size_override("font_size", 12)
-	right_column.add_child(help)
-
-	var close_button := Button.new()
-	close_button.text = "CLOSE  [TAB / ESC]"
-	close_button.custom_minimum_size = Vector2(0.0, 42.0)
-	close_button.pressed.connect(toggle_inventory)
-	right_column.add_child(close_button)
-
-	_update_selected_details()
-
-
-func _create_crafting(root: Control) -> void:
+func _create_crafting():
 	_crafting_window = PanelContainer.new()
-	_crafting_window.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_crafting_window.offset_left = -390.0
-	_crafting_window.offset_top = -255.0
-	_crafting_window.offset_right = 390.0
-	_crafting_window.offset_bottom = 255.0
-	_crafting_window.add_theme_stylebox_override(
-		"panel",
-		_make_panel_style(Color(0.055, 0.075, 0.067, 0.99), Color(0.72, 0.79, 0.61, 0.68))
-	)
+	_crafting_window.anchor_left = 0.5
+	_crafting_window.anchor_right = 0.5
+	_crafting_window.anchor_top = 0.5
+	_crafting_window.anchor_bottom = 0.5
+	_crafting_window.margin_left = -390
+	_crafting_window.margin_right = 390
+	_crafting_window.margin_top = -255
+	_crafting_window.margin_bottom = 255
 	_crafting_window.visible = false
-	root.add_child(_crafting_window)
-
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 10)
+	_root.add_child(_crafting_window)
+	var column = VBoxContainer.new()
+	column.set("custom_constants/separation", 10)
 	_crafting_window.add_child(column)
-
-	var heading := Label.new()
-	heading.text = "FIELD CRAFTING"
-	heading.add_theme_color_override("font_color", Color(0.88, 0.92, 0.78))
-	heading.add_theme_font_size_override("font_size", 23)
-	column.add_child(heading)
-
-	var subheading := Label.new()
-	subheading.text = "CRAFT FROM MATERIALS IN YOUR INVENTORY"
-	subheading.add_theme_color_override("font_color", Color(0.67, 0.75, 0.67))
-	subheading.add_theme_font_size_override("font_size", 12)
-	column.add_child(subheading)
-
-	var scroll := ScrollContainer.new()
+	column.add_child(_make_label("FIELD CRAFTING", 23, Color(0.88, 0.92, 0.78)))
+	column.add_child(_make_label("CRAFT FROM MATERIALS IN YOUR INVENTORY", 12, Color(0.67, 0.75, 0.67)))
+	var scroll = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(scroll)
-
-	_crafting_rows = VBoxContainer.new()
-	_crafting_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_crafting_rows.add_theme_constant_override("separation", 8)
-	scroll.add_child(_crafting_rows)
-
+	var rows = VBoxContainer.new()
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(rows)
 	for recipe_id in RecipeDatabase.get_recipe_ids():
-		var recipe := RecipeDatabase.get_recipe(recipe_id)
+		var recipe = RecipeDatabase.get_recipe(recipe_id)
 		_craft_recipe_ids.append(recipe_id)
-
-		var row := PanelContainer.new()
-		row.custom_minimum_size = Vector2(0.0, 88.0)
-		row.add_theme_stylebox_override(
-			"panel",
-			_make_panel_style(Color(0.10, 0.13, 0.11, 0.96), Color(0.36, 0.44, 0.36, 0.62))
-		)
-		_crafting_rows.add_child(row)
-
-		var row_layout := HBoxContainer.new()
-		row_layout.add_theme_constant_override("separation", 12)
-		row.add_child(row_layout)
-
-		var recipe_info := VBoxContainer.new()
-		recipe_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row_layout.add_child(recipe_info)
-
-		var recipe_name := Label.new()
-		recipe_name.text = str(recipe.get("name", String(recipe_id)))
-		recipe_name.add_theme_color_override("font_color", Color(0.96, 0.94, 0.82))
-		recipe_name.add_theme_font_size_override("font_size", 16)
-		recipe_info.add_child(recipe_name)
-
-		var recipe_description := Label.new()
-		recipe_description.text = str(recipe.get("description", ""))
-		recipe_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		recipe_description.add_theme_color_override("font_color", Color(0.75, 0.80, 0.72))
-		recipe_description.add_theme_font_size_override("font_size", 12)
-		recipe_info.add_child(recipe_description)
-
-		var requirements := Label.new()
-		requirements.add_theme_color_override("font_color", Color(0.78, 0.86, 0.68))
-		requirements.add_theme_font_size_override("font_size", 12)
-		recipe_info.add_child(requirements)
+		var row = HBoxContainer.new()
+		rows.add_child(row)
+		var info = VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(info)
+		info.add_child(_make_label(str(recipe.get("name", recipe_id)), 16, Color(0.96, 0.94, 0.82)))
+		var description = _make_label(str(recipe.get("description", "")), 12, Color(0.75, 0.80, 0.72))
+		description.autowrap = true
+		info.add_child(description)
+		var requirements = _make_label("", 12, Color(0.78, 0.86, 0.68))
+		info.add_child(requirements)
 		_craft_requirement_labels.append(requirements)
-
-		var craft_button := Button.new()
-		craft_button.text = "CRAFT"
-		craft_button.custom_minimum_size = Vector2(108.0, 46.0)
-		craft_button.pressed.connect(_on_craft_pressed.bind(recipe_id))
-		row_layout.add_child(craft_button)
-		_craft_buttons.append(craft_button)
-
-	var footer := HBoxContainer.new()
-	footer.alignment = BoxContainer.ALIGNMENT_END
-	column.add_child(footer)
-
-	var close_button := Button.new()
-	close_button.text = "CLOSE  [C / ESC]"
-	close_button.custom_minimum_size = Vector2(160.0, 40.0)
-	close_button.pressed.connect(toggle_crafting)
-	footer.add_child(close_button)
-
+		var button = Button.new()
+		button.text = "CRAFT"
+		button.rect_min_size = Vector2(108, 46)
+		button.connect("pressed", self, "_on_craft_pressed", [recipe_id])
+		row.add_child(button)
+		_craft_buttons.append(button)
+	var close = Button.new()
+	close.text = "CLOSE  [C / ESC]"
+	close.rect_min_size = Vector2(160, 40)
+	close.connect("pressed", self, "toggle_crafting")
+	column.add_child(close)
 	_refresh_crafting()
 
-
-func _make_panel_style(background_color: Color, border_color: Color) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = background_color
-	style.border_color = border_color
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(9)
-	style.content_margin_left = 10.0
-	style.content_margin_right = 10.0
-	style.content_margin_top = 8.0
-	style.content_margin_bottom = 8.0
-	return style
-
-
-func bind_player(player: CharacterBody3D) -> void:
+func bind_player(player):
 	_player = player
-	if _mobile_controls == null:
-		return
+	_mobile_controls.connect("move_changed", _player, "set_mobile_movement")
+	_mobile_controls.connect("look_changed", _player, "apply_mobile_look")
+	_mobile_controls.connect("jump_pressed", _player, "request_mobile_jump")
+	_mobile_controls.connect("interact_pressed", _player, "request_mobile_interact")
 
-	_mobile_controls.connect("move_changed", Callable(_player, "set_mobile_movement"))
-	_mobile_controls.connect("look_changed", Callable(_player, "apply_mobile_look"))
-	_mobile_controls.connect("jump_pressed", Callable(_player, "request_mobile_jump"))
-	_mobile_controls.connect("interact_pressed", Callable(_player, "request_mobile_interact"))
-
-
-func _process(delta: float) -> void:
-	if _message_time > 0.0:
+func _process(delta):
+	if _message_time > 0:
 		_message_time -= delta
-		if _message_time <= 0.0:
+		if _message_time <= 0:
 			_message_label.visible = false
-
+	if _feedback_time > 0:
+		_feedback_time -= delta
+		_crosshair.add_color_override("font_color", Color(1, 1, 1, 0.9) if _feedback_time <= 0 else _feedback_color)
 	if _player == null:
 		return
-
-	var target := _player.call("get_interaction_target") as Node
+	var target = _player.get_interaction_target()
 	if target != null and target.has_method("interact"):
-		var target_name := str(target.get("display_name"))
-		var bonus_tool := StringName(target.get("bonus_tool_type"))
-		var equipped_tool := StringName(_player.call("get_equipped_tool_type"))
-		var prompt := "[E] Gather " + target_name
-
-		if bonus_tool != &"" and equipped_tool != bonus_tool:
-			var tool_id := StringName(target.get("recommended_tool_id"))
-			var tool_name := str(ItemDatabase.get_definition(tool_id).get("name", "matching tool"))
-			prompt += "  •  " + tool_name + " improves yield"
-		elif bonus_tool != &"":
-			prompt = "[E] Use " + _player.call("get_equipped_item_name") + " on " + target_name
-
+		var target_name = str(target.get("display_name"))
+		var tool_type = str(target.get("bonus_tool_type"))
+		var equipped = str(_player.get_equipped_tool_type())
+		var prompt = "[E] Gather " + target_name
+		if tool_type != "" and equipped != tool_type:
+			var id = str(target.get("recommended_tool_id"))
+			prompt += "  •  " + str(ItemDatabase.get_definition(id).get("name", "matching tool")) + " improves yield"
+		elif tool_type != "":
+			prompt = "[E] Use " + _player.get_equipped_item_name() + " on " + target_name
 		_prompt_label.text = prompt
 	else:
 		_prompt_label.text = ""
 
-
-func show_message(message: String) -> void:
+func show_message(message):
 	_message_label.text = message
 	_message_label.visible = true
 	_message_time = 2.8
 
+func show_hit_feedback(did_hit):
+	_feedback_color = Color(0.62, 1, 0.48, 1) if did_hit else Color(1, 0.68, 0.48, 1)
+	_crosshair.add_color_override("font_color", _feedback_color)
+	_feedback_time = 0.24
 
-func show_hit_feedback(did_hit: bool) -> void:
-	if _crosshair == null:
-		return
+func toggle_inventory():
+	_set_active_panel("" if _active_panel == "inventory" else "inventory")
 
-	if _crosshair_tween != null and _crosshair_tween.is_running():
-		_crosshair_tween.kill()
+func toggle_crafting():
+	_set_active_panel("" if _active_panel == "crafting" else "crafting")
 
-	_crosshair.modulate = (
-		Color(0.62, 1.0, 0.48, 1.0)
-		if did_hit
-		else Color(1.0, 0.68, 0.48, 1.0)
-	)
-	_crosshair.scale = Vector2(1.45, 1.45)
-	_crosshair_tween = create_tween()
-	_crosshair_tween.tween_property(_crosshair, "scale", Vector2.ONE, 0.15)
-	_crosshair_tween.parallel().tween_property(_crosshair, "modulate", Color(1, 1, 1, 1), 0.24)
+func close_active_panel():
+	_set_active_panel("")
 
-
-func toggle_inventory() -> void:
-	if _active_panel == &"inventory":
-		_set_active_panel(&"")
-	else:
-		_set_active_panel(&"inventory")
-
-
-func set_inventory_visible(is_visible: bool) -> void:
-	if is_visible:
-		_set_active_panel(&"inventory")
-	elif _active_panel == &"inventory":
-		_set_active_panel(&"")
-
-
-func toggle_crafting() -> void:
-	if _active_panel == &"crafting":
-		_set_active_panel(&"")
-	else:
-		_set_active_panel(&"crafting")
-
-
-func close_active_panel() -> void:
-	_set_active_panel(&"")
-
-
-func _set_active_panel(panel_id: StringName) -> void:
+func _set_active_panel(panel_id):
 	_active_panel = panel_id
-	_inventory_overlay.visible = panel_id != &""
-	_inventory_window.visible = panel_id == &"inventory"
-	_crafting_window.visible = panel_id == &"crafting"
-
-	if _mobile_controls != null:
-		_mobile_controls.visible = DisplayServer.is_touchscreen_available() and panel_id == &""
-
-	if panel_id == &"inventory":
+	_inventory_overlay.visible = panel_id != ""
+	_inventory_window.visible = panel_id == "inventory"
+	_crafting_window.visible = panel_id == "crafting"
+	_mobile_controls.visible = OS.has_touchscreen_ui_hint() and panel_id == ""
+	if panel_id == "inventory":
 		_refresh_inventory()
-	elif panel_id == &"crafting":
+	elif panel_id == "crafting":
 		_refresh_crafting()
-
 	if _player != null:
-		_player.call("set_ui_locked", panel_id != &"")
+		_player.set_ui_locked(panel_id != "")
 
-
-func _refresh_inventory() -> void:
+func _refresh_inventory():
 	if _inventory_label != null:
 		_inventory_label.text = InventoryManager.get_summary()
-
-	if _inventory_grid != null:
-		var slots := InventoryManager.get_slots()
-		for index in range(_inventory_buttons.size()):
-			var button := _inventory_buttons[index]
-			var slot: Dictionary = slots[index]
-			if slot.is_empty():
-				button.text = "—\nEMPTY"
-				button.tooltip_text = "Empty inventory slot"
+	for index in range(_inventory_buttons.size()):
+		var button = _inventory_buttons[index]
+		var slot = InventoryManager.get_slot(index)
+		if slot.empty():
+			button.text = "—\nEMPTY"
+			button.hint_tooltip = "Empty inventory slot"
+		else:
+			var id = str(slot.get("item_id", ""))
+			var definition = InventoryManager.get_item_definition(id)
+			var item_name = str(definition.get("name", id))
+			var maximum = int(definition.get("max_durability", 0))
+			if maximum > 0:
+				button.text = "%s\n%d/%d" % [item_name, int(slot.get("durability", maximum)), maximum]
 			else:
-				var item_id: StringName = slot.get("item_id", &"")
-				var definition := InventoryManager.get_item_definition(item_id)
-				var item_name: String = str(definition.get("name", String(item_id)))
-				var count := int(slot.get("count", 0))
-				var max_durability := int(definition.get("max_durability", 0))
-				if max_durability > 0:
-					var durability := int(slot.get("durability", max_durability))
-					button.text = "%s\n%d/%d" % [item_name, durability, max_durability]
-				else:
-					button.text = "%s\n×%d" % [item_name, count]
-				button.tooltip_text = str(definition.get("description", item_name))
-			button.button_pressed = index == InventoryManager.selected_slot_index
-
+				button.text = "%s\n×%d" % [item_name, int(slot.get("count", 0))]
+			button.hint_tooltip = str(definition.get("description", item_name))
+		button.set_pressed(index == InventoryManager.selected_slot_index)
 	_update_selected_details()
 	_refresh_hotbar()
 	_refresh_crafting()
 
-
-func _refresh_hotbar() -> void:
-	if _hotbar_buttons.is_empty():
-		return
-
+func _refresh_hotbar():
 	for index in range(_hotbar_buttons.size()):
-		var slot := InventoryManager.get_slot(index)
-		var button := _hotbar_buttons[index]
-
-		if slot.is_empty():
+		var button = _hotbar_buttons[index]
+		var slot = InventoryManager.get_slot(index)
+		if slot.empty():
 			button.text = "%d\n—" % (index + 1)
-			button.tooltip_text = "Empty hotbar slot %d" % (index + 1)
+			button.hint_tooltip = "Empty hotbar slot"
 		else:
-			var item_id: StringName = slot.get("item_id", &"")
-			var definition := InventoryManager.get_item_definition(item_id)
-			var item_name := str(definition.get("name", String(item_id)))
-			var count := int(slot.get("count", 0))
-			var short_name := item_name
+			var id = str(slot.get("item_id", ""))
+			var definition = InventoryManager.get_item_definition(id)
+			var item_name = str(definition.get("name", id))
 			if definition.has("tool_type"):
-				short_name = item_name.replace("Stone ", "")
-
-			var max_durability := int(definition.get("max_durability", 0))
-			if max_durability > 0:
-				var durability := int(slot.get("durability", max_durability))
-				button.text = "%d\n%s\n%d/%d" % [
-					index + 1,
-					short_name,
-					durability,
-					max_durability
-				]
+				item_name = item_name.replace("Stone ", "")
+			var maximum = int(definition.get("max_durability", 0))
+			if maximum > 0:
+				button.text = "%d\n%s\n%d/%d" % [index + 1, item_name, int(slot.get("durability", maximum)), maximum]
 			else:
-				button.text = "%d\n%s\n×%d" % [index + 1, short_name, count]
-			button.tooltip_text = str(definition.get("description", item_name))
-
-		button.button_pressed = index == InventoryManager.selected_slot_index
-
-	var equipped_definition := InventoryManager.get_selected_item_definition()
-	var equipped_name := str(equipped_definition.get("name", "Empty"))
-	var tool_type := StringName(equipped_definition.get("tool_type", &""))
-	if tool_type != &"":
-		var equipped_durability := InventoryManager.get_selected_item_durability()
-		var maximum := InventoryManager.get_selected_item_max_durability()
-		_equipped_label.text = "EQUIPPED  /  %s  /  %d/%d DURABILITY" % [
-			equipped_name.to_upper(),
-			equipped_durability,
-			maximum
-		]
+				button.text = "%d\n%s\n×%d" % [index + 1, item_name, int(slot.get("count", 0))]
+			button.hint_tooltip = str(definition.get("description", item_name))
+		button.set_pressed(index == InventoryManager.selected_slot_index)
+	var equipped = InventoryManager.get_selected_item_definition()
+	var equipped_name = str(equipped.get("name", "Empty"))
+	if str(equipped.get("tool_type", "")) != "":
+		_equipped_label.text = "EQUIPPED / %s / %d/%d DURABILITY" % [equipped_name.to_upper(), InventoryManager.get_selected_item_durability(), InventoryManager.get_selected_item_max_durability()]
 	else:
-		_equipped_label.text = "HOTBAR  /  " + equipped_name.to_upper()
+		_equipped_label.text = "HOTBAR / " + equipped_name.to_upper()
 
-
-func _on_hotbar_slot_pressed(index: int) -> void:
-	InventoryManager.select_hotbar_slot(index)
-
-
-func _refresh_crafting() -> void:
-	if _craft_buttons.is_empty():
+func _refresh_crafting():
+	if _craft_buttons.empty():
 		return
-
 	for index in range(_craft_recipe_ids.size()):
-		var recipe_id := _craft_recipe_ids[index]
-		var recipe := RecipeDatabase.get_recipe(recipe_id)
-		var ingredients: Dictionary = recipe.get("ingredients", {})
-		var parts := PackedStringArray()
-
-		for ingredient_key in ingredients.keys():
-			var ingredient_id: StringName = ingredient_key
-			var definition := ItemDatabase.get_definition(ingredient_id)
-			var item_name := str(definition.get("name", String(ingredient_id)))
-			var required := int(ingredients[ingredient_key])
-			var available := InventoryManager.get_count(ingredient_id)
-			parts.append("%s %d/%d" % [item_name, available, required])
-
+		var id = _craft_recipe_ids[index]
+		var ingredients = RecipeDatabase.get_recipe(id).get("ingredients", {})
+		var parts = []
+		for ingredient in ingredients.keys():
+			var label = str(ItemDatabase.get_definition(ingredient).get("name", ingredient))
+			parts.append("%s %d/%d" % [label, InventoryManager.get_count(ingredient), int(ingredients[ingredient])])
 		_craft_requirement_labels[index].text = "NEEDS: " + "   •   ".join(parts)
-		_craft_buttons[index].disabled = not CraftingManager.can_craft(recipe_id)
+		_craft_buttons[index].disabled = not CraftingManager.can_craft(id)
 
-
-func _on_craft_pressed(recipe_id: StringName) -> void:
+func _on_craft_pressed(recipe_id):
 	if not CraftingManager.craft(recipe_id):
 		show_message("Missing materials or no room for the crafted item.")
 		return
+	show_message("Crafted " + str(RecipeDatabase.get_recipe(recipe_id).get("name", recipe_id)) + ".")
 
-	var recipe := RecipeDatabase.get_recipe(recipe_id)
-	show_message("Crafted " + str(recipe.get("name", String(recipe_id))) + ".")
+func _on_hotbar_slot_pressed(index):
+	InventoryManager.select_hotbar_slot(index)
 
-
-func _on_inventory_slot_pressed(index: int) -> void:
+func _on_inventory_slot_pressed(index):
 	InventoryManager.select_slot(index)
-	_update_selected_details()
 
-
-func _on_selected_slot_changed(_index: int) -> void:
+func _on_selected_slot_changed(_index):
 	_refresh_inventory()
 
-
-func _update_selected_details() -> void:
-	if _detail_name == null:
-		return
-
-	var slot := InventoryManager.get_selected_slot()
-	if slot.is_empty():
+func _update_selected_details():
+	var slot = InventoryManager.get_selected_slot()
+	if slot.empty():
 		_detail_name.text = "Empty slot"
 		_detail_count.text = "Quantity: 0"
 		_detail_category.text = "—"
 		_detail_description.text = "Gather materials around the island to fill your inventory."
 		return
-
-	var item_id: StringName = slot.get("item_id", &"")
-	var definition := InventoryManager.get_item_definition(item_id)
-	var count := int(slot.get("count", 0))
-	var max_durability := int(definition.get("max_durability", 0))
-	_detail_name.text = str(definition.get("name", String(item_id)))
-	if max_durability > 0:
-		var durability := int(slot.get("durability", max_durability))
-		_detail_count.text = "Durability: %d / %d" % [durability, max_durability]
+	var id = str(slot.get("item_id", ""))
+	var definition = InventoryManager.get_item_definition(id)
+	var maximum = int(definition.get("max_durability", 0))
+	_detail_name.text = str(definition.get("name", id))
+	if maximum > 0:
+		_detail_count.text = "Durability: %d / %d" % [int(slot.get("durability", maximum)), maximum]
 	else:
-		_detail_count.text = "Quantity: %d" % count
+		_detail_count.text = "Quantity: %d" % int(slot.get("count", 0))
 	_detail_category.text = str(definition.get("category", "Item"))
 	_detail_description.text = str(definition.get("description", "No description available."))
