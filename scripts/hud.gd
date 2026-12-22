@@ -1,6 +1,6 @@
 extends CanvasLayer
 
-## Runtime HUD, 24-slot inventory, and field-crafting screen.
+## Runtime HUD, six-slot hotbar, 24-slot inventory, and field-crafting screen.
 
 const MOBILE_CONTROLS_SCRIPT: Script = preload("res://scripts/mobile_controls.gd")
 
@@ -10,6 +10,9 @@ var _inventory_label: Label
 var _prompt_label: Label
 var _message_label: Label
 var _mobile_controls: Control
+
+var _hotbar_buttons: Array[Button] = []
+var _equipped_label: Label
 
 var _inventory_overlay: ColorRect
 var _inventory_window: PanelContainer
@@ -40,14 +43,18 @@ func _ready() -> void:
 	_create_crosshair(root)
 	_create_prompt(root)
 	_create_message(root)
-	_create_controls_hint(root)
-	_create_inventory(root)
-	_create_crafting(root)
 
+	# Mobile gesture controls are added before buttons so the hotbar and menus
+	# remain clickable above the transparent full-screen touch surface.
 	_mobile_controls = MOBILE_CONTROLS_SCRIPT.new() as Control
 	root.add_child(_mobile_controls)
 	_mobile_controls.connect("inventory_pressed", Callable(self, "toggle_inventory"))
 	_mobile_controls.connect("crafting_pressed", Callable(self, "toggle_crafting"))
+
+	_create_hotbar(root)
+	_create_controls_hint(root)
+	_create_inventory(root)
+	_create_crafting(root)
 
 	InventoryManager.inventory_changed.connect(_refresh_inventory)
 	InventoryManager.selected_slot_changed.connect(_on_selected_slot_changed)
@@ -96,41 +103,93 @@ func _create_crosshair(root: Control) -> void:
 func _create_prompt(root: Control) -> void:
 	_prompt_label = Label.new()
 	_prompt_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_prompt_label.offset_left = -260.0
-	_prompt_label.offset_top = -105.0
-	_prompt_label.offset_right = 260.0
-	_prompt_label.offset_bottom = -72.0
+	_prompt_label.offset_left = -310.0
+	_prompt_label.offset_top = -150.0
+	_prompt_label.offset_right = 310.0
+	_prompt_label.offset_bottom = -122.0
 	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_prompt_label.add_theme_color_override("font_color", Color(0.98, 0.96, 0.86))
-	_prompt_label.add_theme_font_size_override("font_size", 18)
+	_prompt_label.add_theme_font_size_override("font_size", 16)
 	root.add_child(_prompt_label)
 
 
 func _create_message(root: Control) -> void:
 	_message_label = Label.new()
 	_message_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_message_label.offset_left = -300.0
-	_message_label.offset_top = -145.0
-	_message_label.offset_right = 300.0
-	_message_label.offset_bottom = -112.0
+	_message_label.offset_left = -320.0
+	_message_label.offset_top = -185.0
+	_message_label.offset_right = 320.0
+	_message_label.offset_bottom = -157.0
 	_message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_message_label.add_theme_color_override("font_color", Color(0.84, 0.94, 0.78))
-	_message_label.add_theme_font_size_override("font_size", 17)
+	_message_label.add_theme_font_size_override("font_size", 16)
 	_message_label.visible = false
 	root.add_child(_message_label)
 
 
+func _create_hotbar(root: Control) -> void:
+	var hotbar_panel := PanelContainer.new()
+	hotbar_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	hotbar_panel.offset_left = -254.0
+	hotbar_panel.offset_top = -96.0
+	hotbar_panel.offset_right = 254.0
+	hotbar_panel.offset_bottom = -16.0
+	hotbar_panel.add_theme_stylebox_override(
+		"panel",
+		_make_panel_style(Color(0.025, 0.04, 0.04, 0.86), Color(0.70, 0.78, 0.64, 0.52))
+	)
+	root.add_child(hotbar_panel)
+
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 3)
+	hotbar_panel.add_child(column)
+
+	_equipped_label = Label.new()
+	_equipped_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_equipped_label.add_theme_color_override("font_color", Color(0.85, 0.91, 0.78))
+	_equipped_label.add_theme_font_size_override("font_size", 11)
+	column.add_child(_equipped_label)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 5)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_child(row)
+
+	for index in range(InventoryManager.HOTBAR_SLOT_COUNT):
+		var slot_button := Button.new()
+		slot_button.custom_minimum_size = Vector2(75.0, 48.0)
+		slot_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slot_button.toggle_mode = true
+		slot_button.add_theme_font_size_override("font_size", 11)
+		slot_button.add_theme_color_override("font_color", Color(0.94, 0.95, 0.88))
+		slot_button.add_theme_stylebox_override(
+			"normal",
+			_make_panel_style(Color(0.10, 0.13, 0.11, 0.96), Color(0.36, 0.44, 0.36, 0.72))
+		)
+		slot_button.add_theme_stylebox_override(
+			"hover",
+			_make_panel_style(Color(0.15, 0.19, 0.15, 0.98), Color(0.67, 0.77, 0.58, 0.9))
+		)
+		slot_button.add_theme_stylebox_override(
+			"pressed",
+			_make_panel_style(Color(0.20, 0.27, 0.18, 1.0), Color(0.82, 0.88, 0.65, 1.0))
+		)
+		slot_button.pressed.connect(_on_hotbar_slot_pressed.bind(index))
+		row.add_child(slot_button)
+		_hotbar_buttons.append(slot_button)
+
+
 func _create_controls_hint(root: Control) -> void:
 	var controls_hint := Label.new()
-	controls_hint.text = "WASD Move   •   Mouse Look   •   E Gather   •   Space Jump   •   Shift Sprint   •   Tab Inventory   •   C Craft"
-	controls_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	controls_hint.offset_left = -520.0
-	controls_hint.offset_top = -38.0
-	controls_hint.offset_right = 520.0
-	controls_hint.offset_bottom = -10.0
-	controls_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	controls_hint.add_theme_color_override("font_color", Color(0.93, 0.94, 0.88, 0.72))
-	controls_hint.add_theme_font_size_override("font_size", 13)
+	controls_hint.text = "WASD Move  •  Mouse Look  •  E Gather  •  Space Jump  •  Shift Sprint  •  1–6 Hotbar  •  Tab Inventory  •  C Craft"
+	controls_hint.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	controls_hint.offset_left = 340.0
+	controls_hint.offset_top = 18.0
+	controls_hint.offset_right = -20.0
+	controls_hint.offset_bottom = 42.0
+	controls_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	controls_hint.add_theme_color_override("font_color", Color(0.93, 0.94, 0.88, 0.70))
+	controls_hint.add_theme_font_size_override("font_size", 11)
 	root.add_child(controls_hint)
 
 
@@ -394,11 +453,18 @@ func _process(delta: float) -> void:
 	var target := _player.call("get_interaction_target") as Node
 	if target != null and target.has_method("interact"):
 		var target_name := str(target.get("display_name"))
-		var prompt := "Gather " + target_name
-		if DisplayServer.is_touchscreen_available():
-			_prompt_label.text = prompt + "  /  Tap USE"
-		else:
-			_prompt_label.text = "[E]  " + prompt
+		var required_tool := StringName(target.get("required_tool_type"))
+		var equipped_tool := StringName(_player.call("get_equipped_tool_type"))
+		var prompt := "[E] Gather " + target_name
+
+		if required_tool != &"" and equipped_tool != required_tool:
+			var tool_id := StringName(target.get("recommended_tool_id"))
+			var tool_name := str(ItemDatabase.get_definition(tool_id).get("name", "matching tool"))
+			prompt += "  •  " + tool_name + " improves yield"
+		elif required_tool != &"":
+			prompt = "[E] Use " + _player.call("get_equipped_item_name") + " on " + target_name
+
+		_prompt_label.text = prompt
 	else:
 		_prompt_label.text = ""
 
@@ -474,7 +540,45 @@ func _refresh_inventory() -> void:
 			button.button_pressed = index == InventoryManager.selected_slot_index
 
 	_update_selected_details()
+	_refresh_hotbar()
 	_refresh_crafting()
+
+
+func _refresh_hotbar() -> void:
+	if _hotbar_buttons.is_empty():
+		return
+
+	for index in range(_hotbar_buttons.size()):
+		var slot := InventoryManager.get_slot(index)
+		var button := _hotbar_buttons[index]
+
+		if slot.is_empty():
+			button.text = "%d\n—" % (index + 1)
+			button.tooltip_text = "Empty hotbar slot %d" % (index + 1)
+		else:
+			var item_id: StringName = slot.get("item_id", &"")
+			var definition := InventoryManager.get_item_definition(item_id)
+			var item_name := str(definition.get("name", String(item_id)))
+			var count := int(slot.get("count", 0))
+			var short_name := item_name
+			if definition.has("tool_type"):
+				short_name = item_name.replace("Stone ", "")
+			button.text = "%d\n%s\n×%d" % [index + 1, short_name, count]
+			button.tooltip_text = str(definition.get("description", item_name))
+
+		button.button_pressed = index == InventoryManager.selected_slot_index
+
+	var equipped_definition := InventoryManager.get_selected_item_definition()
+	var equipped_name := str(equipped_definition.get("name", "Empty"))
+	var tool_type := StringName(equipped_definition.get("tool_type", &""))
+	if tool_type != &"":
+		_equipped_label.text = "EQUIPPED  /  " + equipped_name.to_upper()
+	else:
+		_equipped_label.text = "HOTBAR  /  " + equipped_name.to_upper()
+
+
+func _on_hotbar_slot_pressed(index: int) -> void:
+	InventoryManager.select_hotbar_slot(index)
 
 
 func _refresh_crafting() -> void:

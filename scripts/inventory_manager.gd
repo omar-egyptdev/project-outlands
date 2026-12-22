@@ -1,12 +1,12 @@
 extends Node
 
-## A fixed 24-slot inventory with stack limits and atomic add/remove operations.
-## Item presentation comes from ItemDatabase; this node owns quantities only.
+## A fixed 24-slot inventory with stack limits and a six-slot quick-access hotbar.
 
 signal inventory_changed
 signal selected_slot_changed(index: int)
 
 const SLOT_COUNT: int = 24
+const HOTBAR_SLOT_COUNT: int = 6
 const DEFAULT_MAX_STACK: int = 99
 
 var _slots: Array[Dictionary] = []
@@ -177,11 +177,29 @@ func get_selected_slot() -> Dictionary:
 	return get_slot(selected_slot_index)
 
 
+func get_selected_item_id() -> StringName:
+	var slot := get_selected_slot()
+	if slot.is_empty():
+		return &""
+	return StringName(slot.get("item_id", &""))
+
+
+func get_selected_item_definition() -> Dictionary:
+	return ItemDatabase.get_definition(get_selected_item_id())
+
+
 func select_slot(index: int) -> void:
 	if index < 0 or index >= SLOT_COUNT or index == selected_slot_index:
 		return
 	selected_slot_index = index
 	selected_slot_changed.emit(index)
+
+
+func select_hotbar_slot(index: int) -> bool:
+	if index < 0 or index >= HOTBAR_SLOT_COUNT:
+		return false
+	select_slot(index)
+	return true
 
 
 func get_item_definition(item_id: StringName) -> Dictionary:

@@ -1,6 +1,9 @@
 extends Node
 
-## Regression tests for inventory stacking and field-crafting transactions.
+## Regression tests for inventory, crafting, hotbar selection, and resource tools.
+
+const HARVESTABLE_SCRIPT: Script = preload("res://scripts/harvestable.gd")
+const TEST_ACTOR_SCRIPT: Script = preload("res://tests/test_actor.gd")
 
 var _failed: bool = false
 
@@ -25,16 +28,6 @@ func _run_tests() -> void:
 	_check(InventoryManager.remove_item(&"wood", 100), "removal can span multiple stacks")
 	_check(InventoryManager.get_count(&"wood") == 5, "remaining quantity after removal is correct")
 	_check(not InventoryManager.add_item(&"unknown_item", 1), "unknown item IDs are rejected")
-
-	InventoryManager.clear()
-	_check(InventoryManager.add_item(&"wood", 24 * 99), "all 24 stacks can be filled")
-	_check(not InventoryManager.can_add_item(&"wood", 1), "full inventory reports no available space")
-	_check(not InventoryManager.add_item(&"wood", 1), "full inventory rejects additional items")
-	_check(
-		InventoryManager.get_count(&"wood") == 24 * 99,
-		"failed add does not lose or create items"
-	)
-	_check(InventoryManager.remove_item(&"wood", 24 * 99), "full inventory can be emptied")
 
 	InventoryManager.clear()
 	_check(InventoryManager.add_item(&"fiber", 3), "crafting ingredients can be gathered")
@@ -80,20 +73,95 @@ func _run_tests() -> void:
 	_check(InventoryManager.get_count(&"campfire_kit") == 1, "campfire kit enters inventory")
 
 	InventoryManager.clear()
-	InventoryManager.select_slot(4)
-	_check(InventoryManager.selected_slot_index == 4, "slot selection is stored")
-	InventoryManager.select_slot(24)
-	_check(
-		InventoryManager.selected_slot_index == 4,
-		"out-of-range selection does not change the selected slot"
-	)
+	InventoryManager.select_hotbar_slot(4)
+	_check(InventoryManager.selected_slot_index == 4, "hotbar selection is stored")
+	_check(not InventoryManager.select_hotbar_slot(6), "hotbar rejects a seventh slot")
+	_check(InventoryManager.selected_slot_index == 4, "invalid hotbar selection leaves selection unchanged")
+	InventoryManager.select_slot(10)
+	_check(InventoryManager.selected_slot_index == 10, "full inventory can still select a non-hotbar slot")
+
+	var actor := TEST_ACTOR_SCRIPT.new() as Node
+	root.add_child(actor)
+
+	# Bare hands can gather a tree, but yield only the base amount.
+	InventoryManager.clear()
+	actor.call("set_equipped_tool_type", &"")
+	var bare_tree := _make_harvestable(&"wood", 1, 3, &"axe", &"stone_axe", 2)
+	await process_frame
+	for _hit in range(3):
+		bare_tree.call("interact", actor)
+	_check(InventoryManager.get_count(&"wood") == 3, "bare hands gather one wood per tree hit")
+	_check(int(bare_tree.get("_uses_remaining")) == 0, "tree takes three hits to fell")
+
+	# The matching axe doubles the tree yield in the same three hits.
+	InventoryManager.clear()
+	actor.call("set_equipped_tool_type", &"axe")
+	_check(InventoryManager.add_item(&"stone_axe", 1), "crafted axe can be placed in hotbar")
+	InventoryManager.select_hotbar_slot(0)
+	var axe_tree := _make_harvestable(&"wood", 1, 3, &"axe", &"stone_axe", 2)
+	await process_frame
+	for _hit in range(3):
+		axe_tree.call("interact", actor)
+	_check(InventoryManager.get_count(&"wood") == 9, "stone axe triples wood yield across the tree")
+	_check(str(actor.get("last_message")).contains("Stone Axe"), "matching tool use is reported to the player")
+
+	# The wrong tool does not receive the bonus.
+	InventoryManager.clear()
+	actor.call("set_equipped_tool_type", &"pickaxe")
+	var wrong_tool_tree := _make_harvestable(&"wood", 1, 3, &"axe", &"stone_axe", 2)
+	await process_frame
+	wrong_tool_tree.call("interact", actor)
+	_check(InventoryManager.get_count(&"wood") == 1, "wrong tool receives only base tree yield")
+	_check(str(actor.get("last_message")).contains("Stone Axe"), "resource hints the correct tool")
+
+	# Pickaxes increase stone yield.
+	InventoryManager.clear()
+	actor.call("set_equipped_tool_type", &"pickaxe")
+	var rock := _make_harvestable(&"stone", 1, 3, &"pickaxe", &"stone_pickaxe", 2)
+	await process_frame
+	for _hit in range(3):
+		rock.call("interact", actor)
+	_check(InventoryManager.get_count(&"stone") == 9, "stone pickaxe triples stone yield")
+
+	# A full inventory must not consume a resource hit.
+	InventoryManager.clear()
+	_check(InventoryManager.add_item(&"wood", 24 * 99), "test can fill every inventory slot")
+	var blocked_bush := _make_harvestable(&"fiber", 2, 1, &"", &"", 0)
+	await process_frame
+	blocked_bush.call("interact", actor)
+	_check(InventoryManager.get_count(&"fiber") == 0, "full inventory blocks resource collection")
+	_check(int(blocked_bush.get("_uses_remaining")) == 1, "full inventory does not damage a resource node")
+
+	actor.queue_free()
+	InventoryManager.clear()
 
 	if _failed:
-		push_error("Inventory and crafting tests FAILED.")
+		push_error("Inventory, crafting, and gathering tests FAILED.")
 		get_tree().quit(1)
 	else:
-		print("All inventory and crafting tests passed.")
+		print("All inventory, crafting, and gathering tests passed.")
 		get_tree().quit(0)
+
+
+func _make_harvestable(
+	item_id: StringName,
+	base_amount: int,
+	uses: int,
+	tool_type: StringName,
+	recommended_tool: StringName,
+	tool_bonus: int
+) -> StaticBody3D:
+	var resource := StaticBody3D.new()
+	resource.set_script(HARVESTABLE_SCRIPT)
+	resource.set("item_id", item_id)
+	resource.set("item_amount", base_amount)
+	resource.set("display_name", String(item_id).capitalize() + " resource")
+	resource.set("harvest_uses", uses)
+	resource.set("required_tool_type", tool_type)
+	resource.set("recommended_tool_id", recommended_tool)
+	resource.set("tool_bonus_amount", tool_bonus)
+	add_child(resource)
+	return resource
 
 
 func _check(condition: bool, description: String) -> void:

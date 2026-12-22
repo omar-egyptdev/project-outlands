@@ -182,9 +182,12 @@ func _create_tree(x: float, z: float) -> void:
 	tree.name = "PineTree"
 	tree.set_script(HARVESTABLE_SCRIPT)
 	tree.set("item_id", &"wood")
-	tree.set("item_amount", 3)
+	tree.set("item_amount", 1)
 	tree.set("display_name", "Pine tree")
-	tree.set("harvest_uses", 1)
+	tree.set("harvest_uses", 3)
+	tree.set("required_tool_type", &"axe")
+	tree.set("recommended_tool_id", &"stone_axe")
+	tree.set("tool_bonus_amount", 2)
 	tree.position = Vector3(x, _terrain_height(x, z), z)
 
 	var trunk_mesh := CylinderMesh.new()
@@ -236,8 +239,12 @@ func _create_rock(x: float, z: float, random: RandomNumberGenerator) -> void:
 	rock.name = "Rock"
 	rock.set_script(HARVESTABLE_SCRIPT)
 	rock.set("item_id", &"stone")
-	rock.set("item_amount", random.randi_range(2, 4))
+	rock.set("item_amount", 1)
 	rock.set("display_name", "Stone deposit")
+	rock.set("harvest_uses", 3)
+	rock.set("required_tool_type", &"pickaxe")
+	rock.set("recommended_tool_id", &"stone_pickaxe")
+	rock.set("tool_bonus_amount", 2)
 	rock.position = Vector3(x, _terrain_height(x, z), z)
 	rock.rotation.y = random.randf_range(0.0, TAU)
 

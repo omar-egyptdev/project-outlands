@@ -5,7 +5,7 @@ extends Node
 const ITEMS: Dictionary = {
 	&"wood": {
 		"name": "Wood",
-		"description": "A sturdy piece of timber gathered from island trees. Used for basic tools, fires, and shelter.",
+		"description": "A sturdy piece of timber gathered from island trees. Used for tools, fires, and shelter.",
 		"category": "Material",
 		"max_stack": 99
 	},
@@ -29,14 +29,16 @@ const ITEMS: Dictionary = {
 	},
 	&"stone_axe": {
 		"name": "Stone Axe",
-		"description": "A crude hand tool for chopping timber. Its harvesting bonus will be implemented with tool use.",
+		"description": "A primitive chopping tool. Select it in the hotbar to gather more wood from trees.",
 		"category": "Tool",
+		"tool_type": &"axe",
 		"max_stack": 1
 	},
 	&"stone_pickaxe": {
 		"name": "Stone Pickaxe",
-		"description": "A primitive mining tool. Its mining behavior will be implemented with tool use.",
+		"description": "A primitive mining tool. Select it in the hotbar to gather more stone from deposits.",
 		"category": "Tool",
+		"tool_type": &"pickaxe",
 		"max_stack": 1
 	},
 	&"campfire_kit": {

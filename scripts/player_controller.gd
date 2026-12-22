@@ -50,6 +50,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _ui_locked:
 		return
 
+	for index in range(InventoryManager.HOTBAR_SLOT_COUNT):
+		if event.is_action_pressed("hotbar_%d" % (index + 1)):
+			InventoryManager.select_hotbar_slot(index)
+			get_viewport().set_input_as_handled()
+			return
+
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		rotate_y(-event.relative.x * mouse_sensitivity)
 		_pitch = clampf(_pitch - event.relative.y * mouse_sensitivity, -1.48, 1.48)
@@ -122,6 +128,20 @@ func set_ui_locked(is_locked: bool) -> void:
 
 func is_ui_locked() -> bool:
 	return _ui_locked
+
+
+func get_equipped_item_id() -> StringName:
+	return InventoryManager.get_selected_item_id()
+
+
+func get_equipped_tool_type() -> StringName:
+	var definition := InventoryManager.get_selected_item_definition()
+	return StringName(definition.get("tool_type", &""))
+
+
+func get_equipped_item_name() -> String:
+	var definition := InventoryManager.get_selected_item_definition()
+	return str(definition.get("name", "Empty"))
 
 
 func get_interaction_target() -> Node:
