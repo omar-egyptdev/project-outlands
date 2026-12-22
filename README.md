@@ -34,7 +34,8 @@ The repository has Windows x86 and x86-64 export presets, Android ARMv7 and ARM6
 - 24-slot inventory with 99-item material stacks, atomic add/remove, and item details.
 - Versioned local save/load for player position, inventory and tool durability, survival meters, campfire fuel, foundations and attached walls.
 - Field recipes for Fiber Rope, Stone Axe, Stone Pickaxe, Campfire Kit, Wood Foundation Kit and Wood Wall Kit.
-- Grid-aligned wooden foundations and attachable wall panels with collision and duplicate-side protection.
+- Grid-aligned wooden foundations, attachable wall panels, pitched roof panels and interactive doors with collision and duplicate-side protection.
+- Doors open and close; opening disables their collision so the player can pass through. Roofs and doors are restored with saved structures.
 - Placeable low-poly campfires with a glowing flame, animated firelight, four-minute starting fuel, and wood feeding (+90 seconds per Wood).
 - Crafting validates ingredient costs and output space before consuming materials.
 - Touch joystick, camera drag, jump, use, inventory and crafting.

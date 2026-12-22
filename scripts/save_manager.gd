@@ -104,13 +104,22 @@ func _collect_world_objects(root):
         if not (foundation is Spatial) or not root.is_a_parent_of(foundation):
             continue
         var walls = []
+        var doors = []
+        var roofed = false
         for child in foundation.get_children():
             if child.is_in_group("building_walls") and child.has_meta("side"):
-                walls.append(str(child.get_meta("side")))
+                if child.is_in_group("doors"):
+                    doors.append(str(child.get_meta("side")))
+                else:
+                    walls.append(str(child.get_meta("side")))
+            if child.is_in_group("building_roofs"):
+                roofed = true
         result.append({
             "type": "foundation",
             "position": _vector_to_array(foundation.global_transform.origin),
-            "walls": walls
+            "walls": walls,
+            "doors": doors,
+            "roofed": roofed
         })
     return result
 
@@ -131,11 +140,13 @@ func _validate_objects(objects):
             if fuel < 0.0 or fuel > 900.0 or is_nan(fuel) or is_inf(fuel):
                 return false
         elif kind == "foundation":
-            var walls = object.get("walls", null)
-            if typeof(walls) != TYPE_ARRAY:
+            var walls = object.get("walls", [])
+            var doors = object.get("doors", [])
+            var roofed = object.get("roofed", false)
+            if typeof(walls) != TYPE_ARRAY or typeof(doors) != TYPE_ARRAY or typeof(roofed) != TYPE_BOOL:
                 return false
             var seen = {}
-            for side in walls:
+            for side in walls + doors:
                 if typeof(side) != TYPE_STRING or not ["north", "south", "east", "west"].has(side):
                     return false
                 if seen.has(side):
@@ -166,7 +177,7 @@ func _restore_world_objects(root, objects):
             campfire.remaining_fuel_seconds = float(object["fuel"])
             root.add_child(campfire)
         elif object["type"] == "foundation":
-            builder.restore_foundation(root, position, object["walls"])
+            builder.restore_foundation(root, position, object.get("walls", []), object.get("doors", []), bool(object.get("roofed", false)))
     builder.queue_free()
 
 

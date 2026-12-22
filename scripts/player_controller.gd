@@ -212,6 +212,10 @@ func _try_interact():
   hit = _building_placer.place_foundation(world,_ray.get_collision_point(),self) != null
  elif target != null and build_piece == "wall" and target.is_in_group("foundations"):
   hit = _building_placer.place_wall(target,_ray.get_collision_point(),self) != null
+ elif target != null and build_piece == "roof" and target.is_in_group("foundations"):
+  hit = _building_placer.place_roof(target,self) != null
+ elif target != null and build_piece == "door" and target.is_in_group("foundations"):
+  hit = _building_placer.place_door(target,_ray.get_collision_point(),self) != null
  elif target != null and target.has_method("interact"):
   if _tool_view != null:
    _tool_view.play_swing()
@@ -223,6 +227,10 @@ func _try_interact():
    show_message("Aim at open terrain to place a wooden foundation.")
   elif build_piece == "wall":
    show_message("Aim at an existing foundation to attach a wall.")
+  elif build_piece == "roof":
+   show_message("Aim at an existing foundation to place its roof.")
+  elif build_piece == "door":
+   show_message("Aim at a free side of a foundation to install a door.")
   else:
    if _tool_view != null:
     _tool_view.play_swing()

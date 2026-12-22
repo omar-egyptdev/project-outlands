@@ -219,7 +219,7 @@ func _run():
  save_world.add_child(save_fire)
  var save_builder = BUILDING_PLACER.new()
  add_child(save_builder)
- var save_foundation = save_builder.restore_foundation(save_world, Vector3(9.0, 1.0, 6.0), ["north", "east"])
+ var save_foundation = save_builder.restore_foundation(save_world, Vector3(9.0, 1.0, 6.0), ["north"], ["east"], true)
  _check(save_foundation != null, "save test creates a foundation with two walls")
  var test_save_path = "user://outlands-ci-save.json"
  _check(SaveManager.save_game(actor, test_save_path, save_world), "game session saves to JSON")
@@ -242,6 +242,8 @@ func _run():
  var restored_foundations = get_tree().get_nodes_in_group("foundations")
  _check(restored_fires.size() == 1, "placed campfire is recreated")
  _check(restored_foundations.size() == 1, "placed foundation is recreated")
+ _check(get_tree().get_nodes_in_group("doors").size() == 1, "placed wooden door is recreated")
+ _check(get_tree().get_nodes_in_group("building_roofs").size() == 1, "placed wooden roof is recreated")
  if restored_fires.size() == 1:
   _check(abs(float(restored_fires[0].get("remaining_fuel_seconds")) - 137.5) < 0.01, "campfire fuel is restored")
  if restored_foundations.size() == 1:

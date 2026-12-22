@@ -4,6 +4,7 @@ func _ready():
     _test_models_and_texture()
     _test_sound_effects()
     _test_spear_and_enemy_combat()
+    _test_expanded_building()
     _test_chapter_progression()
     print("All custom asset, audio and island progression tests passed.")
     get_tree().quit()
@@ -21,6 +22,8 @@ func _test_models_and_texture():
         "res://assets/models/stone_spear.obj",
         "res://assets/models/wood_foundation.obj",
         "res://assets/models/wood_wall.obj",
+        "res://assets/models/wood_roof.obj",
+        "res://assets/models/wood_door.obj",
         "res://assets/models/shore_stalker.obj"
     ]
     for path in paths:
@@ -53,6 +56,42 @@ func _test_spear_and_enemy_combat():
     actor.queue_free()
     enemy.queue_free()
 
+func _test_expanded_building():
+    InventoryManager.clear()
+    ProgressionManager.reset_state()
+    var actor = Spatial.new()
+    actor.set_script(load("res://tests/test_actor.gd"))
+    add_child(actor)
+    var world = Spatial.new()
+    add_child(world)
+    var builder = load("res://scripts/building_placer.gd").new()
+    add_child(builder)
+    assert(InventoryManager.add_item("wood_foundation_kit", 1))
+    var foundation = builder.place_foundation(world, Vector3(0.0, 1.0, 0.0), actor)
+    assert(foundation != null)
+    assert(InventoryManager.add_item("wood_door_kit", 1))
+    var door = builder.place_door(foundation, foundation.to_global(Vector3(0.0, 0.15, 1.4)), actor)
+    assert(door != null and door.is_in_group("doors"))
+    assert(door.interact(actor) and door.is_open)
+    assert(door.get_node("DoorCollision").disabled)
+    assert(door.interact(actor) and not door.is_open)
+    assert(not door.get_node("DoorCollision").disabled)
+    assert(InventoryManager.add_item("wood_roof_kit", 1))
+    var roof = builder.place_roof(foundation, actor)
+    assert(roof != null and roof.is_in_group("building_roofs"))
+    assert(ProgressionManager.doors_placed == 1 and ProgressionManager.roofs_placed == 1)
+    var restored = builder.restore_foundation(world, Vector3(9.0, 1.0, 0.0), ["north"], ["east"], true)
+    assert(restored != null)
+    var restored_roof = false
+    var restored_door = false
+    for child in restored.get_children():
+        restored_roof = restored_roof or child.is_in_group("building_roofs")
+        restored_door = restored_door or child.is_in_group("doors")
+    assert(restored_roof and restored_door)
+    world.queue_free()
+    builder.queue_free()
+    actor.queue_free()
+
 func _test_chapter_progression():
     ProgressionManager.reset_state()
     assert(ProgressionManager.chapter == 0)
@@ -72,6 +111,9 @@ func _test_chapter_progression():
     ProgressionManager.record_predator_defeated()
     ProgressionManager.record_predator_defeated()
     assert(ProgressionManager.chapter == 5)
+    ProgressionManager.record_structure("roof")
+    ProgressionManager.record_structure("door")
+    assert(ProgressionManager.chapter == 6)
     var saved = ProgressionManager.export_state()
     assert(ProgressionManager.validate_state(saved))
     var round_trip = JSON.parse(JSON.print(saved))
@@ -79,4 +121,4 @@ func _test_chapter_progression():
     assert(ProgressionManager.validate_state(round_trip.result), "Serialized progress validates after JSON round-trip")
     ProgressionManager.reset_state()
     assert(ProgressionManager.import_state(saved))
-    assert(ProgressionManager.chapter == 5)
+    assert(ProgressionManager.chapter == 6)

@@ -8,13 +8,16 @@ const CHAPTERS = [
  {"title":"Primitive Tools","description":"Craft a Stone Axe and a Stone Pickaxe."},
  {"title":"A Safe Fire","description":"Place your first Campfire."},
  {"title":"A Place to Stand","description":"Build a Wood Foundation and attach a Wall."},
- {"title":"The Shore Predator","description":"Defeat 3 Shore Stalkers."}
+ {"title":"The Shore Predator","description":"Defeat 3 Shore Stalkers."},
+ {"title":"Shelter Expansion","description":"Add a pitched Wood Roof and a working Door to your shelter."}
 ]
 var gathered = {"wood":0,"stone":0,"fiber":0}
 var crafted = {"stone_axe":false,"stone_pickaxe":false}
 var campfires_placed = 0
 var foundations_placed = 0
 var walls_placed = 0
+var roofs_placed = 0
+var doors_placed = 0
 var predators_defeated = 0
 var chapter = 0
 
@@ -41,6 +44,10 @@ func record_structure(kind):
   foundations_placed = min(1000000, foundations_placed + 1)
  elif kind == "wall":
   walls_placed = min(1000000, walls_placed + 1)
+ elif kind == "roof":
+  roofs_placed = min(1000000, roofs_placed + 1)
+ elif kind == "door":
+  doors_placed = min(1000000, doors_placed + 1)
  _advance()
 
 func record_predator_defeated():
@@ -61,6 +68,8 @@ func _advance():
    complete = foundations_placed >= 1 and walls_placed >= 1
   elif chapter == 4:
    complete = predators_defeated >= 3
+  elif chapter == 5:
+   complete = roofs_placed >= 1 and doors_placed >= 1
   if not complete:
    break
   chapter += 1
@@ -76,6 +85,8 @@ func export_state():
   "campfires_placed":campfires_placed,
   "foundations_placed":foundations_placed,
   "walls_placed":walls_placed,
+  "roofs_placed":roofs_placed,
+  "doors_placed":doors_placed,
   "predators_defeated":predators_defeated,
   "chapter":chapter
  }
@@ -103,6 +114,9 @@ func validate_state(data):
  for key in ["campfires_placed","foundations_placed","walls_placed","predators_defeated","chapter"]:
   if not data.has(key) or not _valid_integer(data[key], 0, 1000000):
    return false
+ for key in ["roofs_placed","doors_placed"]:
+  if data.has(key) and not _valid_integer(data[key], 0, 1000000):
+   return false
  return int(data["chapter"]) <= CHAPTERS.size()
 
 func import_state(data):
@@ -124,6 +138,8 @@ func reset_state():
  campfires_placed=0
  foundations_placed=0
  walls_placed=0
+ roofs_placed=0
+ doors_placed=0
  predators_defeated=0
  chapter=0
  emit_signal("objective_changed",chapter,CHAPTERS[0]["title"],CHAPTERS[0]["description"])

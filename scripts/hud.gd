@@ -383,8 +383,14 @@ func _process(delta):
   _prompt_label.text = "[E] Place Wood Foundation"
  elif target != null and target.is_in_group("foundations") and build_piece == "wall":
   _prompt_label.text = "[E] Attach Wood Wall"
+ elif target != null and target.is_in_group("foundations") and build_piece == "roof":
+  _prompt_label.text = "[E] Install Wood Roof"
+ elif target != null and target.is_in_group("foundations") and build_piece == "door":
+  _prompt_label.text = "[E] Install Wooden Door"
  elif target != null and target.has_method("interact"):
   var target_name = "Shore Stalker" if target.is_in_group("enemies") else str(target.get("display_name"))
+  if target.is_in_group("doors"):
+   target_name = "Wooden Door"
   if target_name == "Null" or target_name == "":
    target_name = "Campfire"
   var tool_type = str(target.get("bonus_tool_type"))
@@ -392,6 +398,8 @@ func _process(delta):
   var prompt = "[E] Gather " + target_name
   if target.is_in_group("enemies"):
    prompt = "[E] Attack Shore Stalker  /  %d of %d HP" % [int(target.get("health")), int(target.get("max_health"))]
+  elif target.is_in_group("doors"):
+   prompt = "[E] Close Wooden Door" if target.get("is_open") else "[E] Open Wooden Door"
   if target.is_in_group("campfires"):
    prompt = "[E] Add Wood / Check Fire"
   elif target.is_in_group("water_sources"):
