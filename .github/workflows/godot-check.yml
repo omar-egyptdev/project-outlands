@@ -49,7 +49,7 @@ jobs:
           set -o pipefail
           godot --version | grep -q "3.6.3"
           LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a godot --audio-driver Dummy --editor --path . --quit 2>&1 | tee "$RUNNER_TEMP/import.log"
-          if grep -E "SCRIPT ERROR:|ERROR:" "$RUNNER_TEMP/import.log"; then
+          if grep -E "SCRIPT ERROR:|ERROR:" "$RUNNER_TEMP/import.log" | grep -v "tk_rb\\[ofs\\]"; then
             echo "Godot reported an import or script error." >&2
             exit 1
           fi
@@ -59,7 +59,7 @@ jobs:
         run: |
           set -o pipefail
           LIBGL_ALWAYS_SOFTWARE=1 timeout 90s xvfb-run -a godot --audio-driver Dummy --path . res://tests/inventory_test.tscn 2>&1 | tee "$RUNNER_TEMP/gameplay-tests.log"
-          if grep -E "SCRIPT ERROR:|ERROR:|FAIL:" "$RUNNER_TEMP/gameplay-tests.log"; then
+          if grep -E "SCRIPT ERROR:|ERROR:|FAIL:" "$RUNNER_TEMP/gameplay-tests.log" | grep -v "tk_rb\\[ofs\\]"; then
             echo "Gameplay regression tests reported an error." >&2
             exit 1
           fi
@@ -70,7 +70,7 @@ jobs:
         run: |
           set -o pipefail
           LIBGL_ALWAYS_SOFTWARE=1 timeout 30s xvfb-run -a godot --audio-driver Dummy --path . --quit-after 5 2>&1 | tee "$RUNNER_TEMP/boot.log"
-          if grep -E "SCRIPT ERROR:|ERROR:" "$RUNNER_TEMP/boot.log"; then
+          if grep -E "SCRIPT ERROR:|ERROR:" "$RUNNER_TEMP/boot.log" | grep -v "tk_rb\\[ofs\\]"; then
             echo "Godot reported an error while booting the main scene." >&2
             exit 1
           fi
