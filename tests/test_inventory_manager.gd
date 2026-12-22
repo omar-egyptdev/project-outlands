@@ -253,17 +253,16 @@ func _run():
 
  var bad_save = File.new()
  bad_save.open(test_save_path, File.WRITE)
- bad_save.store_string("{invalid")
+ bad_save.store_string("{\"version\":999}")
  bad_save.close()
  InventoryManager.add_item("wood", 2)
- _check(not SaveManager.load_game(actor, test_save_path, save_world), "corrupt save is rejected")
- _check(InventoryManager.get_count("wood") == 2, "corrupt save does not overwrite live inventory")
+ _check(not SaveManager.load_game(actor, test_save_path, save_world), "unsupported save version is rejected")
+ _check(InventoryManager.get_count("wood") == 2, "unsupported save does not overwrite live inventory")
  Directory.new().remove(test_save_path)
 
  save_builder.queue_free()
  save_world.queue_free()
  yield(get_tree(),"idle_frame")
- actor.queue_free()
  InventoryManager.clear()
  if failed:
   push_error("Inventory, crafting, gathering and durability tests FAILED.")
