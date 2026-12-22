@@ -53,7 +53,6 @@ func _make_label(value, font_size, color):
 	var label = Label.new()
 	label.text = value
 	label.add_color_override("font_color", color)
-	label.add_font_size_override("font_size", font_size)
 	return label
 
 func _create_resource_counter():
@@ -130,7 +129,6 @@ func _create_hotbar():
 		var button = Button.new()
 		button.rect_min_size = Vector2(75, 58)
 		button.toggle_mode = true
-		button.add_font_size_override("font_size", 11)
 		button.connect("pressed", self, "_on_hotbar_slot_pressed", [index])
 		row.add_child(button)
 		_hotbar_buttons.append(button)
@@ -184,7 +182,6 @@ func _create_inventory():
 		var button = Button.new()
 		button.rect_min_size = Vector2(82, 72)
 		button.toggle_mode = true
-		button.add_font_size_override("font_size", 12)
 		button.connect("pressed", self, "_on_inventory_slot_pressed", [index])
 		grid.add_child(button)
 		_inventory_buttons.append(button)
