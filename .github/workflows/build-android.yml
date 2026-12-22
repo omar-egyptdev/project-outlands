@@ -70,8 +70,6 @@ jobs:
 
       - name: Build Godot Android export templates for all four ABIs
         env:
-          ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
-          ANDROID_NDK_ROOT: ${{ env.ANDROID_NDK_ROOT }}
           GODOT_BUILD_JOBS: "2"
         run: ./scripts/build_android_templates.sh
 
