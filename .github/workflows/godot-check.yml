@@ -22,6 +22,12 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Install Xvfb for Godot 3
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+
       - name: Install Godot 3.6.3 Standard
         shell: bash
         run: |
@@ -42,7 +48,7 @@ jobs:
         run: |
           set -o pipefail
           godot --version | grep -q "3.6.3"
-          godot --headless --editor --path . --quit 2>&1 | tee "$RUNNER_TEMP/import.log"
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a godot --editor --path . --quit 2>&1 | tee "$RUNNER_TEMP/import.log"
           if grep -E "SCRIPT ERROR:|ERROR:" "$RUNNER_TEMP/import.log"; then
             echo "Godot reported an import or script error." >&2
             exit 1
@@ -52,7 +58,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          timeout 90s godot --headless --path . res://tests/inventory_test.tscn 2>&1 | tee "$RUNNER_TEMP/gameplay-tests.log"
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 90s xvfb-run -a godot --path . res://tests/inventory_test.tscn 2>&1 | tee "$RUNNER_TEMP/gameplay-tests.log"
           if grep -E "SCRIPT ERROR:|ERROR:|FAIL:" "$RUNNER_TEMP/gameplay-tests.log"; then
             echo "Gameplay regression tests reported an error." >&2
             exit 1
@@ -63,7 +69,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          timeout 30s godot --headless --path . --quit-after 5 2>&1 | tee "$RUNNER_TEMP/boot.log"
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 30s xvfb-run -a godot --path . --quit-after 5 2>&1 | tee "$RUNNER_TEMP/boot.log"
           if grep -E "SCRIPT ERROR:|ERROR:" "$RUNNER_TEMP/boot.log"; then
             echo "Godot reported an error while booting the main scene." >&2
             exit 1
