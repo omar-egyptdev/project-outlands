@@ -67,6 +67,19 @@ func _run_tests() -> void:
 	_check(InventoryManager.get_count(&"fiber") == 0, "stone axe consumes fiber")
 
 	InventoryManager.clear()
+	_check(InventoryManager.add_item(&"wood", 3), "pickaxe wood ingredients can be added")
+	_check(InventoryManager.add_item(&"stone", 3), "pickaxe stone ingredients can be added")
+	_check(InventoryManager.add_item(&"fiber", 2), "pickaxe fiber ingredients can be added")
+	_check(CraftingManager.craft(&"stone_pickaxe"), "stone pickaxe recipe crafts")
+	_check(InventoryManager.get_count(&"stone_pickaxe") == 1, "stone pickaxe enters inventory")
+
+	InventoryManager.clear()
+	_check(InventoryManager.add_item(&"wood", 5), "campfire wood ingredients can be added")
+	_check(InventoryManager.add_item(&"stone", 4), "campfire stone ingredients can be added")
+	_check(CraftingManager.craft(&"campfire_kit"), "campfire kit recipe crafts")
+	_check(InventoryManager.get_count(&"campfire_kit") == 1, "campfire kit enters inventory")
+
+	InventoryManager.clear()
 	InventoryManager.select_slot(4)
 	_check(InventoryManager.selected_slot_index == 4, "slot selection is stored")
 	InventoryManager.select_slot(24)
