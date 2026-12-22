@@ -12,6 +12,7 @@ boot_splash/bg_color=Color(0.055, 0.09, 0.12, 1)
 
 [autoload]
 
+ItemDatabase="*res://scripts/item_database.gd"
 InventoryManager="*res://scripts/inventory_manager.gd"
 
 [display]
