@@ -299,7 +299,7 @@ func _grass():
 
 	var material = SpatialMaterial.new()
 	material.vertex_color_use_as_albedo = true
-	material.cull_mode = SpatialMaterial.CULL_DISABLED
+	material.params_cull_mode = SpatialMaterial.CULL_DISABLED
 	material.roughness = 1.0
 	grass.mesh.surface_set_material(0, material)
 
