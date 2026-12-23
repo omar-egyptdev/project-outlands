@@ -426,9 +426,13 @@ func _tree(x, z):
 	node.translation = Vector3(x, _height(x, z), z)
 
 	var size = 0.88 + abs(_noise.get_noise_2d(x * 2.1, z * 2.1)) * 0.30
-	var tree = _add_asset(node, "pine_tree", Vector3.ZERO, Vector3(size, size, size))
-	if tree != null:
-		tree.rotation.y = _noise.get_noise_2d(x + 80.0, z - 30.0) * PI
+	var tree = MeshInstance.new()
+	tree.name = "LayeredSpruce"
+	tree.mesh = _build_pine_mesh()
+	tree.scale = Vector3(size, size, size)
+	tree.rotation.y = _noise.get_noise_2d(x + 80.0, z - 30.0) * PI
+	tree.cast_shadow = GeometryInstance.SHADOW_CASTING_SETTING_OFF
+	node.add_child(tree)
 
 	var shape = CapsuleShape.new()
 	shape.radius = 0.60 * size
@@ -440,6 +444,64 @@ func _tree(x, z):
 	_world.add_child(node)
 
 
+func _build_pine_mesh():
+	var surface = SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	_append_tree_trunk(surface)
+	_append_pine_layer(surface, 0.52, 1.22, 1.62, 9, Color(0.075, 0.235, 0.145))
+	_append_pine_layer(surface, 1.34, 0.98, 1.58, 9, Color(0.095, 0.305, 0.175))
+	_append_pine_layer(surface, 2.12, 0.72, 1.55, 8, Color(0.135, 0.365, 0.205))
+
+	surface.generate_normals()
+	var mesh = surface.commit()
+	var material = SpatialMaterial.new()
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 0.98
+	material.metallic = 0.0
+	mesh.surface_set_material(0, material)
+	return mesh
+
+
+func _append_tree_trunk(surface):
+	var segments = 7
+	for index in range(segments):
+		var a0 = TAU * float(index) / float(segments)
+		var a1 = TAU * float(index + 1) / float(segments)
+		var bottom0 = Vector3(cos(a0) * 0.19, 0.0, sin(a0) * 0.19)
+		var bottom1 = Vector3(cos(a1) * 0.19, 0.0, sin(a1) * 0.19)
+		var top0 = Vector3(cos(a0) * 0.125, 2.28, sin(a0) * 0.125)
+		var top1 = Vector3(cos(a1) * 0.125, 2.28, sin(a1) * 0.125)
+		var bark = Color(0.28, 0.17, 0.095)
+		var light = 1.0 + 0.12 * sin(float(index) * 2.7)
+		bark = Color(bark.r * light, bark.g * light, bark.b * light)
+		_push_triangle(surface, bottom0, top0, bottom1, bark)
+		_push_triangle(surface, bottom1, top0, top1, bark)
+
+
+func _append_pine_layer(surface, base_y, radius, height, segments, base_color):
+	var tip = Vector3(0.0, base_y + height, 0.0)
+	for index in range(segments):
+		var angle0 = TAU * float(index) / float(segments)
+		var angle1 = TAU * float(index + 1) / float(segments)
+		var jitter0 = 1.0 + 0.045 * sin(float(index) * 7.13 + base_y)
+		var jitter1 = 1.0 + 0.045 * sin(float(index + 1) * 7.13 + base_y)
+		var p0 = Vector3(cos(angle0) * radius * jitter0, base_y, sin(angle0) * radius * jitter0)
+		var p1 = Vector3(cos(angle1) * radius * jitter1, base_y, sin(angle1) * radius * jitter1)
+		var shade = 0.84 + 0.20 * (0.5 + 0.5 * sin(float(index) * 4.31 + base_y))
+		var color = Color(base_color.r * shade, base_color.g * shade, base_color.b * shade)
+		_push_triangle(surface, p0, tip, p1, color)
+
+
+func _push_triangle(surface, a, b, c, color):
+	surface.add_color(color)
+	surface.add_vertex(a)
+	surface.add_color(color)
+	surface.add_vertex(b)
+	surface.add_color(color)
+	surface.add_vertex(c)
+
+
 func _rock(x, z, rng):
 	var node = StaticBody.new()
 	node.name = "Rock"
@@ -448,15 +510,83 @@ func _rock(x, z, rng):
 	node.rotation.y = rng.randf_range(0.0, TAU)
 
 	var size = rng.randf_range(0.82, 1.18)
-	_add_asset(node, "rock_deposit", Vector3.ZERO, Vector3(size, size, size))
+	var rock = MeshInstance.new()
+	rock.name = "FacetedStoneCluster"
+	rock.mesh = _build_rock_mesh(rng)
+	rock.scale = Vector3(size, size, size)
+	rock.cast_shadow = GeometryInstance.SHADOW_CASTING_SETTING_OFF
+	node.add_child(rock)
 
 	var shape = BoxShape.new()
-	shape.extents = Vector3(1.1, 0.68, 1.0) * size
+	shape.extents = Vector3(1.35, 0.78, 1.25) * size
 	var collision = CollisionShape.new()
 	collision.shape = shape
-	collision.translation.y = 0.62 * size
+	collision.translation.y = 0.70 * size
 	node.add_child(collision)
 	_world.add_child(node)
+
+
+func _build_rock_mesh(rng):
+	var surface = SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_append_boulder(surface, Vector3(0.0, 0.0, 0.0), 0.92, 1.46, 9, rng)
+	_append_boulder(surface, Vector3(-0.67, 0.0, 0.32), 0.52, 0.88, 8, rng)
+	_append_boulder(surface, Vector3(0.64, 0.0, -0.30), 0.46, 0.78, 8, rng)
+	surface.generate_normals()
+	var mesh = surface.commit()
+
+	var material = SpatialMaterial.new()
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 0.98
+	material.params_cull_mode = SpatialMaterial.CULL_DISABLED
+	mesh.surface_set_material(0, material)
+	return mesh
+
+
+func _append_boulder(surface, center, radius, height, segments, rng):
+	var ring_profiles = [
+		Vector2(0.58, 0.12),
+		Vector2(0.98, 0.38),
+		Vector2(0.82, 0.76),
+		Vector2(0.43, 0.96)
+	]
+	var rings = []
+
+	for profile in ring_profiles:
+		var ring = []
+		for index in range(segments):
+			var angle = TAU * float(index) / float(segments)
+			var radius_jitter = rng.randf_range(0.88, 1.12)
+			var y_jitter = rng.randf_range(-0.055, 0.055) * height
+			var point = center + Vector3(
+				cos(angle) * radius * profile.x * radius_jitter,
+				height * profile.y + y_jitter,
+				sin(angle) * radius * profile.x * radius_jitter
+			)
+			ring.append(point)
+		rings.append(ring)
+
+	var stone_palette = [
+		Color(0.34, 0.37, 0.36),
+		Color(0.43, 0.45, 0.42),
+		Color(0.52, 0.52, 0.47),
+		Color(0.28, 0.32, 0.32),
+		Color(0.61, 0.58, 0.50)
+	]
+
+	for level in range(rings.size() - 1):
+		for index in range(segments):
+			var next_index = (index + 1) % segments
+			var color = stone_palette[rng.randi_range(0, stone_palette.size() - 1)]
+			_push_triangle(surface, rings[level][index], rings[level + 1][index], rings[level][next_index], color)
+			_push_triangle(surface, rings[level][next_index], rings[level + 1][index], rings[level + 1][next_index], color)
+
+	var top = center + Vector3(rng.randf_range(-0.12, 0.12), height * 1.04, rng.randf_range(-0.12, 0.12))
+	var top_ring = rings[rings.size() - 1]
+	for index in range(segments):
+		var next_index = (index + 1) % segments
+		var color = stone_palette[rng.randi_range(0, stone_palette.size() - 1)]
+		_push_triangle(surface, top_ring[index], top, top_ring[next_index], color)
 
 
 func _bush(x, z, rng):
