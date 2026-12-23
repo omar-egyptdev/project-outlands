@@ -22,6 +22,9 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Generate original layered game audio
+        run: python3 scripts/generate_audio_assets.py
+
       - name: Install Xvfb for Godot 3
         shell: bash
         run: |

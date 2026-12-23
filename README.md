@@ -194,3 +194,14 @@ project-outlands/
     ├── test_actor.gd
     └── test_inventory_manager.gd
 ```
+
+
+## Audio asset generation
+
+Project Outlands uses original, locally generated game audio rather than external sound downloads. The layered effects and looping shoreline ambience can be regenerated with Python 3 (standard library only):
+
+```bash
+python3 scripts/generate_audio_assets.py
+```
+
+The Windows and Android release workflows generate these assets automatically before importing and exporting the project.

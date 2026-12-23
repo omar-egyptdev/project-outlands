@@ -13,6 +13,9 @@ cd "$ROOT"
   exit 1
 }
 
+# Build the same sound assets used by CI releases.
+python3 "$ROOT/scripts/generate_audio_assets.py"
+
 # Export Windows builds first. Keep PCK and any generated runtime DLLs with the EXE.
 for ARCH in x86 x86_64; do
   mkdir -p "$BUILD/windows-$ARCH"

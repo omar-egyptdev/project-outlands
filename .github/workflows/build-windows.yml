@@ -16,6 +16,9 @@ jobs:
       - name: Check out Project Outlands
         uses: actions/checkout@v4
 
+      - name: Generate original layered game audio
+        run: python3 scripts/generate_audio_assets.py
+
       - name: Install Linux export dependencies
         run: |
           sudo apt-get update
