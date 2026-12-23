@@ -71,116 +71,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -Eq '^vram_compression/import_etc=true
-
-      - name: Cache compiled four-ABI Android templates
-        id: android-template-cache
-        uses: actions/cache@v4
-        with:
-          path: |
-            build/android/android_debug.apk
-            build/android/android_release.apk
-          key: godot-3.6.3-android-r23c-all-abis-${{ hashFiles('scripts/build_android_templates.sh') }}
-
-      - name: Build Godot Android export templates for all four ABIs
-        if: steps.android-template-cache.outputs.cache-hit != 'true'
-        env:
-          GODOT_BUILD_JOBS: "2"
-        run: ./scripts/build_android_templates.sh
-
-      - name: Verify Android templates contain every ABI
-        shell: bash
-        run: |
-          set -euo pipefail
-          for TEMPLATE in build/android/android_debug.apk build/android/android_release.apk; do
-            test -s "$TEMPLATE"
-            for ABI in armeabi-v7a arm64-v8a x86 x86_64; do
-              unzip -Z1 "$TEMPLATE" | grep -E "(^|/)$ABI/libgodot_android\\.so$" >/dev/null
-            done
-          done
-
-      - name: Create a temporary Android debug signing key
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p build
-          keytool -genkeypair -noprompt \
-            -keystore build/debug.keystore \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -keyalg RSA -keysize 2048 -validity 9999 \
-            -dname "CN=Project Outlands Debug,O=Project Outlands,C=US"
-          test -s build/debug.keystore
-
-      - name: Configure Godot Android SDK and signing settings
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$HOME/.config/godot"
-          SETTINGS="$HOME/.config/godot/editor_settings-3.tres"
-          touch "$SETTINGS"
-          cat >> "$SETTINGS" <<EOF
-          export/android/android_sdk_path = "$ANDROID_SDK_ROOT"
-          export/android/debug_keystore = "$GITHUB_WORKSPACE/build/debug.keystore"
-          export/android/debug_keystore_user = "androiddebugkey"
-          export/android/debug_keystore_pass = "android"
-          EOF
-
-      - name: Export architecture-specific and universal APKs
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p build/android
-          for PRESET in \
-            "Android ARMv7 32-bit" \
-            "Android ARM64 64-bit" \
-            "Android x86 32-bit" \
-            "Android x86_64 64-bit" \
-            "Android Universal (ARM and Intel)"; do
-            echo "Exporting $PRESET"
-            LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$GODOT_BIN" --audio-driver Dummy --path . --export-debug "$PRESET"
-          done
-          for APK in build/android/ProjectOutlands-*.apk; do
-            test -s "$APK"
-          done
-
-      - name: Verify APK signatures and Android ABIs
-        shell: bash
-        run: |
-          set -euo pipefail
-          APKSIGNER="$ANDROID_SDK_ROOT/build-tools/34.0.0/apksigner"
-          AAPT="$ANDROID_SDK_ROOT/build-tools/34.0.0/aapt"
-          for APK in build/android/ProjectOutlands-*.apk; do
-            "$APKSIGNER" verify --verbose "$APK"
-            "$AAPT" dump badging "$APK" | grep -q "package: name='com.projectoutlands.game'"
-          done
-          for ABI in armeabi-v7a arm64-v8a x86 x86_64; do
-            unzip -Z1 build/android/ProjectOutlands-Universal.apk | grep -E "^lib/$ABI/" >/dev/null
-          done
-
-      - name: Package the universal APK as XAPK
-        run: |
-          python3 scripts/package_android_xapk.py \
-            --apk build/android/ProjectOutlands-Universal.apk \
-            --output build/android/ProjectOutlands-Universal.xapk
-
-      - name: Upload Android APK and XAPK packages
-        uses: actions/upload-artifact@v4
-        with:
-          name: Project-Outlands-Android-APKs-and-XAPK
-          if-no-files-found: error
-          retention-days: 30
-          path: |
-            build/android/ProjectOutlands-ARMv7.apk
-            build/android/ProjectOutlands-ARM64.apk
-            build/android/ProjectOutlands-x86.apk
-            build/android/ProjectOutlands-x86_64.apk
-            build/android/ProjectOutlands-Universal.apk
-            build/android/ProjectOutlands-Universal.xapk
- project.godot
-          # ETC was enabled in project.godot; discard stale imports so every
-          # texture is reimported with the Android-compatible GLES2 format.
+          grep -Fq "vram_compression/import_etc=true" project.godot
+          # Reimport from scratch so all eligible textures receive GLES2 ETC data.
           rm -rf .import
           LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$GODOT_BIN" --audio-driver Dummy --editor --path . --quit
 
@@ -250,7 +142,7 @@ jobs:
             "Android x86_64 64-bit" \
             "Android Universal (ARM and Intel)"; do
             echo "Exporting $PRESET"
-            LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$GODOT_BIN" --path . --export-debug "$PRESET"
+            LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$GODOT_BIN" --audio-driver Dummy --path . --export-debug "$PRESET"
           done
           for APK in build/android/ProjectOutlands-*.apk; do
             test -s "$APK"
