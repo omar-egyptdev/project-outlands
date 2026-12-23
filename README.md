@@ -71,7 +71,6 @@ Press F5 to save and F9 to load the local save. The inventory screen also includ
 
 ### Windows
 
-<badge placeholder>
 - **Windows x86 (32-bit):** `ProjectOutlands-Windows-x86.zip`
 - **Windows x86-64 (64-bit):** `ProjectOutlands-Windows-x86_64.zip`
 
