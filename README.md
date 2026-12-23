@@ -80,7 +80,7 @@ Extract the entire ZIP before launching the EXE. Keep the EXE, PCK and any DLLs 
 
 The Android workflow compiles Godot 3.6.3 Android templates for ARMv7, ARM64, x86 and x86-64, then exports four architecture-specific APKs and one universal APK. It packages the universal APK into an XAPK archive containing the APK and manifest.json. The APK can be installed directly; the XAPK is a ZIP-based installer bundle and needs an XAPK-compatible installer. The generated key is a temporary debug key for testing, not a Play Store release key.
 
-The combined workflow runs both platform builds when a version tag such as `v0.1.0` is pushed. The two platform workflows can also be run separately from the Actions tab. Build outputs are uploaded as downloadable workflow artifacts.
+The combined workflow runs both platform builds when a version tag such as `v0.1.0` is pushed. The two platform workflows can also be run separately from the Actions tab. Build outputs are uploaded as downloadable workflow artifacts. To download them, open the completed workflow run, scroll to the **Artifacts** section at the bottom, and click the artifact ZIP. For a combined build, the Windows artifact is named `Project-Outlands-Windows-x86-and-x64`; the Android artifact is named `Project-Outlands-Android-APKs-and-XAPK`. Extract the downloaded artifact ZIP first. The Windows artifact contains the two portable ZIP packages and loose EXEs; extract the portable ZIP for the complete game folder. The Android artifact contains the architecture-specific APKs, Universal APK and XAPK. Artifacts are retained for 30 days and are not committed to the repository or published as GitHub Releases.
 
 ## Exporting Windows builds
 
