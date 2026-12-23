@@ -67,6 +67,35 @@ GLES2 is configured in `project.godot`. This is still a 3D game with real meshes
 
 Press F5 to save and F9 to load the local save. The inventory screen also includes Save and Load buttons. Saves are stored locally in the user's Godot data directory. Equip the Stone Axe for extra wood or the Stone Pickaxe for extra stone. Craft a Campfire Kit, select it, and aim at open terrain to place a campfire. Look at the campfire and press E with Wood in your inventory to add fuel. Craft a Wood Foundation Kit to place a 3-metre platform on terrain, then craft a Wood Wall Kit and aim at a free side of that foundation to attach a wall.
 
+## Downloads
+
+### Windows
+
+<badge placeholder>
+- **Windows x86 (32-bit):** `ProjectOutlands-Windows-x86.zip`
+- **Windows x86-64 (64-bit):** `ProjectOutlands-Windows-x86_64.zip`
+
+Each portable ZIP contains the matching `ProjectOutlands.exe`, its `.pck` game-data file, any companion runtime DLLs produced by Godot, and an installation note. Extract the portable ZIP completely, keep all files together, and launch `ProjectOutlands.exe`.
+
+[Download the Windows build artifact (contains both portable ZIPs and the loose EXEs)](https://github.com/omar-egyptdev/project-outlands/actions/runs/51200861222/artifacts/17608032018)
+
+### Android
+
+The Android workflow is currently building the packages. After a successful run, its Artifacts section will contain:
+
+| File | Device architecture |
+|---|---|
+| `ProjectOutlands-ARMv7.apk` | ARM 32-bit |
+| `ProjectOutlands-ARM64.apk` | ARM 64-bit |
+| `ProjectOutlands-x86.apk` | Intel x86 32-bit |
+| `ProjectOutlands-x86_64.apk` | Intel x86-64 64-bit |
+| `ProjectOutlands-Universal.apk` | ARM and Intel, all four ABIs |
+| `ProjectOutlands-Universal.xapk` | XAPK bundle containing the Universal APK and manifest |
+
+[Open the current Android build run](https://github.com/omar-egyptdev/project-outlands/actions/runs/51353346051). When it finishes successfully, download `Project-Outlands-Android-APKs-and-XAPK` from the **Artifacts** section at the bottom of that page. Extract the downloaded artifact ZIP to access the APK and XAPK files. An APK installs directly; the XAPK requires an XAPK-compatible installer.
+
+All workflow artifacts are temporary downloads retained for 30 days. They are not stored in the Git repository itself.
+
 ## Automated Windows, Android and XAPK builds
 
 Run a build directly: [Windows EXE + ZIP workflow](https://github.com/omar-egyptdev/project-outlands/actions/workflows/build-windows.yml), [Android APK + XAPK workflow](https://github.com/omar-egyptdev/project-outlands/actions/workflows/build-android.yml), or [Build all platforms](https://github.com/omar-egyptdev/project-outlands/actions/workflows/build-all.yml). Open the selected workflow and press **Run workflow** on the `main` branch.
