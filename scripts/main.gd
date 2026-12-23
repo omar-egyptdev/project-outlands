@@ -189,16 +189,12 @@ func _terrain():
 
 			for point in [p00, p01, p10, p10, p01, p11]:
 				surface.add_color(_terrain_color_at(point.x, point.z))
+				surface.add_uv(Vector2(point.x, point.z) * 0.16)
 				surface.add_vertex(point)
 
 	surface.generate_normals()
 	var mesh = surface.commit()
-
-	var material = _material(Color(1.0, 1.0, 1.0, 1.0))
-	material.vertex_color_use_as_albedo = true
-	material.roughness = 1.0
-	material.metallic_specular = 0.08
-	mesh.surface_set_material(0, material)
+	mesh.surface_set_material(0, _terrain_surface_material())
 
 	var instance = MeshInstance.new()
 	instance.mesh = mesh
@@ -227,6 +223,56 @@ func _height(x, z):
 	var outer_drop = smoothstep(0.90, 0.985, radial)
 	return lerp(shelf_height, -3.4, outer_drop)
 
+
+
+func _terrain_surface_material():
+	var shader = Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode diffuse_lambert, specular_schlick_ggx;
+
+float hash_value(vec2 p) {
+	p = fract(p * vec2(123.34, 456.21));
+	p += dot(p, p + 45.32);
+	return fract(p.x * p.y);
+}
+
+float value_noise(vec2 p) {
+	vec2 cell = floor(p);
+	vec2 local = fract(p);
+	local = local * local * (3.0 - 2.0 * local);
+	float a = hash_value(cell);
+	float b = hash_value(cell + vec2(1.0, 0.0));
+	float c = hash_value(cell + vec2(0.0, 1.0));
+	float d = hash_value(cell + vec2(1.0, 1.0));
+	return mix(mix(a, b, local.x), mix(c, d, local.x), local.y);
+}
+
+void fragment() {
+	vec3 base = COLOR.rgb;
+	float broad = value_noise(UV * 8.0);
+	float medium = value_noise(UV * 43.0);
+	float fine = value_noise(UV * 190.0);
+	float grain = value_noise(UV * 420.0);
+
+	float sand_mask = smoothstep(0.48, 0.64, base.r);
+	float rock_mask = smoothstep(0.34, 0.46, base.r) * (1.0 - sand_mask);
+	float grass_mask = 1.0 - max(sand_mask, rock_mask);
+
+	float grass_mottle = (broad - 0.5) * 0.19 + (medium - 0.5) * 0.17;
+	float sand_grain = (medium - 0.5) * 0.12 + (fine - 0.5) * 0.10;
+	float stone_breakup = (broad - 0.5) * 0.24 + (fine - 0.5) * 0.12;
+	float micro = (grain - 0.5) * 0.045;
+
+	float variation = grass_mottle * grass_mask + sand_grain * sand_mask + stone_breakup * rock_mask + micro;
+	ALBEDO = clamp(base * (0.91 + variation) + vec3(micro * 0.35), vec3(0.0), vec3(1.0));
+	ROUGHNESS = 1.0;
+	METALLIC = 0.0;
+}
+"""
+	var material = ShaderMaterial.new()
+	material.shader = shader
+	return material
 
 func _terrain_color_at(x, z):
 	var radial = Vector2(x, z).length() / RADIUS
