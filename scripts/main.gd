@@ -92,7 +92,7 @@ func _asset_material():
 	material.albedo_texture = ASSET_TEXTURE
 	material.roughness = 0.96
 	material.metallic = 0.0
-	material.specular = 0.16
+	material.metallic_specular = 0.16
 	_asset_material_cache = material
 	return _asset_material_cache
 
@@ -197,7 +197,7 @@ func _terrain():
 	var material = _material(Color(1.0, 1.0, 1.0, 1.0))
 	material.vertex_color_use_as_albedo = true
 	material.roughness = 1.0
-	material.specular = 0.08
+	material.metallic_specular = 0.08
 	mesh.surface_set_material(0, material)
 
 	var instance = MeshInstance.new()
@@ -331,7 +331,7 @@ func _material(color):
 	var material = SpatialMaterial.new()
 	material.albedo_color = color
 	material.roughness = 0.96
-	material.specular = 0.08
+	material.metallic_specular = 0.08
 	return material
 
 
