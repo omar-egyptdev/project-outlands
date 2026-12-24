@@ -4,6 +4,12 @@
 
 Project Outlands is a low-poly first-person 3D survival game built with **Godot 3.6.3 Standard and GLES2**. GLES2 uses OpenGL ES 2.0 and the desktop backend supports old OpenGL 2.1-class hardware. The project targets low-end Windows computers and Android devices.
 
+## Story
+
+The survey ship *Meridian* was steering by the Outlands Light when it went dark. Washed ashore, you follow the journal of its keeper, Elias Ward, learn that the beacon also held the Shore Stalkers in the deep, relight it and face the Broodmother.
+
+Nine chapters, four journal pages, the wreck, the beacon and a final boss. Press **J** (or use the Journal button) to reread the story.
+
 ## Platform targets
 
 | Platform | 32-bit | 64-bit |

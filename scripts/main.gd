@@ -7,6 +7,15 @@ const WATER_SOURCE = preload("res://scripts/water_source.gd")
 const ENEMY_SCRIPT = preload("res://scripts/enemy.gd")
 const ASSET_TEXTURE = preload("res://assets/textures/outlands_atlas.png")
 
+const TEXTURES = preload("res://scripts/textures.gd")
+const MODELS = preload("res://scripts/models.gd")
+const BEACON = preload("res://scripts/beacon.gd")
+const JOURNAL_PAGE = preload("res://scripts/journal_page.gd")
+const SPRING_SPOT = Vector2(13.0, -14.0)
+const BEACON_SPOT = Vector2(0.0, -22.0)
+const WRECK_SPOT = Vector2(-4.0, 24.5)
+const PAGE_SPOTS = {"page_wreck": Vector2(-1.0, 22.0), "page_spring": Vector2(10.0, -12.0), "page_west": Vector2(-24.0, 2.0), "page_east": Vector2(23.0, 7.0)}
+
 const RADIUS = 34.0
 const SEGMENTS = 84
 const PLAYABLE_RADIUS = 29.8
@@ -38,6 +47,7 @@ func _ready():
 	_resources()
 	_spawn_enemies()
 	_create_freshwater_spring()
+	_landmarks()
 	_spawn_player()
 	_spawn_hud()
 	AudioManager.start_ambience()
@@ -187,7 +197,7 @@ func _terrain():
 			var p01 = Vector3(x0, _height(x0, z1), z1)
 			var p11 = Vector3(x1, _height(x1, z1), z1)
 
-			for point in [p00, p01, p10, p10, p01, p11]:
+			for point in [p00, p10, p01, p10, p11, p01]:
 				surface.add_color(_terrain_color_at(point.x, point.z))
 				surface.add_uv(Vector2(point.x, point.z) * 0.16)
 				surface.add_vertex(point)
@@ -212,6 +222,11 @@ func _terrain():
 
 
 func _height(x, z):
+	var flat = 1.0 - smoothstep(3.0, 5.5, Vector2(x, z).distance_to(SPRING_SPOT))
+	return lerp(_raw_height(x, z), _raw_height(SPRING_SPOT.x, SPRING_SPOT.y), flat)
+
+
+func _raw_height(x, z):
 	var radial = Vector2(x, z).length() / RADIUS
 	var broad_noise = _noise.get_noise_2d(x, z) * 1.10
 	var rolling_hills = sin(x * 0.105) * sin(z * 0.12) * 0.62
@@ -231,47 +246,23 @@ func _terrain_surface_material():
 shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx;
 
-float hash_value(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
-}
-
-float value_noise(vec2 p) {
-	vec2 cell = floor(p);
-	vec2 local = fract(p);
-	local = local * local * (3.0 - 2.0 * local);
-	float a = hash_value(cell);
-	float b = hash_value(cell + vec2(1.0, 0.0));
-	float c = hash_value(cell + vec2(0.0, 1.0));
-	float d = hash_value(cell + vec2(1.0, 1.0));
-	return mix(mix(a, b, local.x), mix(c, d, local.x), local.y);
-}
+uniform sampler2D grass_tex : hint_albedo;
+uniform sampler2D sand_tex : hint_albedo;
 
 void fragment() {
 	vec3 base = COLOR.rgb;
-	float broad = value_noise(UV * 8.0);
-	float medium = value_noise(UV * 43.0);
-	float fine = value_noise(UV * 190.0);
-	float grain = value_noise(UV * 420.0);
-
-	float sand_mask = smoothstep(0.48, 0.64, base.r);
-	float rock_mask = smoothstep(0.34, 0.46, base.r) * (1.0 - sand_mask);
-	float grass_mask = 1.0 - max(sand_mask, rock_mask);
-
-	float grass_mottle = (broad - 0.5) * 0.19 + (medium - 0.5) * 0.17;
-	float sand_grain = (medium - 0.5) * 0.12 + (fine - 0.5) * 0.10;
-	float stone_breakup = (broad - 0.5) * 0.24 + (fine - 0.5) * 0.12;
-	float micro = (grain - 0.5) * 0.045;
-
-	float variation = grass_mottle * grass_mask + sand_grain * sand_mask + stone_breakup * rock_mask + micro;
-	ALBEDO = clamp(base * (0.91 + variation) + vec3(micro * 0.35), vec3(0.0), vec3(1.0));
+	float sand_mask = smoothstep(0.40, 0.62, base.r);
+	vec3 grass = texture(grass_tex, UV * 2.2).rgb;
+	vec3 sand = texture(sand_tex, UV * 1.7).rgb;
+	float broad = texture(grass_tex, UV * 0.23).r;
+	ALBEDO = base * mix(grass, sand, sand_mask) * (0.55 + broad * 0.55);
 	ROUGHNESS = 1.0;
-	METALLIC = 0.0;
 }
 """
 	var material = ShaderMaterial.new()
 	material.shader = shader
+	material.set_shader_param("grass_tex", TEXTURES.tiling("res://assets/textures/ground_detail.png"))
+	material.set_shader_param("sand_tex", TEXTURES.tiling("res://assets/textures/sand_detail.png"))
 	return material
 
 func _terrain_color_at(x, z):
@@ -333,6 +324,8 @@ func _grass():
 		var transform = Transform()
 		transform.basis = Basis().scaled(Vector3(size, size, size))
 		transform.origin = Vector3(point.x, _height(point.x, point.y), point.y)
+		if point.distance_to(SPRING_SPOT) < 2.8:
+			transform.origin.y -= 2.0  # no blades poking through the pool
 		grass.set_instance_transform(index, transform)
 
 		var tint = rng.randf_range(0.88, 1.08)
@@ -345,6 +338,7 @@ func _grass():
 
 	var material = SpatialMaterial.new()
 	material.vertex_color_use_as_albedo = true
+	material.params_cull_mode = SpatialMaterial.CULL_DISABLED
 	material.params_cull_mode = SpatialMaterial.CULL_DISABLED
 	material.roughness = 1.0
 	grass.mesh.surface_set_material(0, material)
@@ -404,19 +398,23 @@ func _resources():
 
 	for index in range(28):
 		var point = _point(rng, 8.0, 25.0)
-		_tree(point.x, point.y)
+		if _clear_of_landmarks(point):
+			_tree(point.x, point.y)
 
 	for index in range(15):
 		var point = _point(rng, 7.0, 27.0)
-		_rock(point.x, point.y, rng)
+		if _clear_of_landmarks(point):
+			_rock(point.x, point.y, rng)
 
 	for index in range(13):
 		var point = _point(rng, 6.0, 25.0)
-		_bush(point.x, point.y, rng)
+		if _clear_of_landmarks(point):
+			_bush(point.x, point.y, rng)
 
 	for index in range(10):
 		var point = _point(rng, 7.0, 24.0)
-		_berry_bush(point.x, point.y, rng)
+		if _clear_of_landmarks(point):
+			_berry_bush(point.x, point.y, rng)
 
 
 func _tree(x, z):
@@ -435,11 +433,12 @@ func _tree(x, z):
 	node.add_child(tree)
 
 	var shape = CapsuleShape.new()
-	shape.radius = 0.60 * size
-	shape.height = 4.55 * size
+	shape.radius = 0.36 * size
+	shape.height = 3.2 * size
 	var collision = CollisionShape.new()
 	collision.shape = shape
-	collision.translation.y = 2.15 * size
+	collision.translation.y = 1.9 * size
+	collision.rotation_degrees.x = 90.0
 	node.add_child(collision)
 	_world.add_child(node)
 
@@ -455,10 +454,8 @@ func _build_pine_mesh():
 
 	surface.generate_normals()
 	var mesh = surface.commit()
-	var material = SpatialMaterial.new()
+	var material = TEXTURES.material("foliage_detail", Color(1, 1, 1), 0.8)
 	material.vertex_color_use_as_albedo = true
-	material.roughness = 0.98
-	material.metallic = 0.0
 	mesh.surface_set_material(0, material)
 	return mesh
 
@@ -497,9 +494,9 @@ func _push_triangle(surface, a, b, c, color):
 	surface.add_color(color)
 	surface.add_vertex(a)
 	surface.add_color(color)
-	surface.add_vertex(b)
-	surface.add_color(color)
 	surface.add_vertex(c)
+	surface.add_color(color)
+	surface.add_vertex(b)
 
 
 func _rock(x, z, rng):
@@ -535,10 +532,8 @@ func _build_rock_mesh(rng):
 	surface.generate_normals()
 	var mesh = surface.commit()
 
-	var material = SpatialMaterial.new()
+	var material = TEXTURES.material("stone_detail", Color(1, 1, 1), 0.7)
 	material.vertex_color_use_as_albedo = true
-	material.roughness = 0.98
-	material.params_cull_mode = SpatialMaterial.CULL_DISABLED
 	mesh.surface_set_material(0, material)
 	return mesh
 
@@ -595,7 +590,7 @@ func _bush(x, z, rng):
 	_config(node, "fiber", rng.randi_range(2, 3), "Wild plant", 1)
 	node.translation = Vector3(x, _height(x, z), z)
 	var size = rng.randf_range(0.82, 1.18)
-	_add_asset(node, "fiber_bush", Vector3.ZERO, Vector3(size, size, size))
+	MODELS.part(node, MODELS.bush(false, rng)).scale = Vector3.ONE * size
 
 	var shape = SphereShape.new()
 	shape.radius = 0.72 * size
@@ -612,7 +607,7 @@ func _berry_bush(x, z, rng):
 	_config(node, "berries", rng.randi_range(2, 4), "Berry bush", 1)
 	node.translation = Vector3(x, _height(x, z), z)
 	var size = rng.randf_range(0.84, 1.16)
-	_add_asset(node, "berry_bush", Vector3.ZERO, Vector3(size, size, size))
+	MODELS.part(node, MODELS.bush(true, rng)).scale = Vector3.ONE * size
 
 	var shape = SphereShape.new()
 	shape.radius = 0.68 * size
@@ -621,6 +616,58 @@ func _berry_bush(x, z, rng):
 	collision.translation.y = 0.36 * size
 	node.add_child(collision)
 	_world.add_child(node)
+
+
+func _clear_of_landmarks(point):
+	if point.distance_to(BEACON_SPOT) < 6.0 or point.distance_to(WRECK_SPOT) < 5.0 or point.distance_to(SPRING_SPOT) < 3.5:
+		return false
+	for spot in PAGE_SPOTS.values():
+		if point.distance_to(spot) < 2.2:
+			return false
+	return true
+
+
+func _ground(spot):
+	return Vector3(spot.x, _height(spot.x, spot.y), spot.y)
+
+
+func _landmarks():
+	var beacon = BEACON.new()
+	beacon.name = "Beacon"
+	beacon.translation = _ground(BEACON_SPOT)
+	_world.add_child(beacon)
+	for id in PAGE_SPOTS:
+		var page = JOURNAL_PAGE.new()
+		page.page_id = id
+		page.translation = _ground(PAGE_SPOTS[id])
+		_world.add_child(page)
+	_wreck()
+
+
+func _wreck():
+	var wood = TEXTURES.material("planks", Color(0.45, 0.32, 0.22))
+	var wreck = Spatial.new()
+	wreck.name = "MeridianWreck"
+	wreck.translation = _ground(WRECK_SPOT)
+	wreck.rotation_degrees.y = 18.0
+	_world.add_child(wreck)
+	# [size, position, roll in degrees]
+	var parts = [[Vector3(6.0, 0.3, 2.2), Vector3(0, 0.15, 0), 4.0],
+		[Vector3(5.6, 1.3, 0.2), Vector3(0, 0.8, 1.15), -9.0],
+		[Vector3(3.0, 1.0, 0.2), Vector3(-1.2, 0.6, -1.15), 14.0],
+		[Vector3(0.28, 4.6, 0.28), Vector3(1.0, 2.0, 0), -24.0],
+		[Vector3(2.4, 0.18, 0.18), Vector3(1.7, 3.2, 0), 12.0]]
+	for i in range(6):
+		parts.append([Vector3(0.18, 1.7, 0.18), Vector3(-2.5 + i, 0.8, -1.0), -8.0 + i * 3.0])
+	for part in parts:
+		var mesh = CubeMesh.new()
+		mesh.size = part[0]
+		var piece = MeshInstance.new()
+		piece.mesh = mesh
+		piece.material_override = wood
+		piece.translation = part[1]
+		piece.rotation_degrees.z = part[2]
+		wreck.add_child(piece)
 
 
 func _spawn_enemies():
@@ -653,6 +700,8 @@ func _spawn_hud():
 	_hud.bind_player(_player)
 	_player.set_hud(_hud)
 	_hud.show_message("You washed ashore. Gather what you need to survive.")
+	if not SaveManager.load_on_start:
+		_hud.call_deferred("show_prologue")
 
 	if SaveManager.load_on_start:
 		SaveManager.load_on_start = false

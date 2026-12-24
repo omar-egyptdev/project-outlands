@@ -9,6 +9,8 @@ var _spear=null
 var _rest_position=Vector3.ZERO
 var _rest_rotation=Vector3.ZERO
 var _swing_time=-1.0
+var _time=0.0
+const MODELS=preload("res://scripts/models.gd")
 func _ready():
  _pivot=Spatial.new()
  _pivot.translation=Vector3(0.39,-0.38,-0.72)
@@ -24,15 +26,10 @@ func _ready():
  _refresh()
 func _create_tool(asset_name):
  var instance=MeshInstance.new()
- instance.mesh=load("res://assets/models/%s.obj"%asset_name)
- var material=SpatialMaterial.new()
- material.albedo_texture=load("res://assets/textures/outlands_atlas.png")
- material.roughness=0.78
- instance.material_override=material
- instance.scale=Vector3(0.66,0.66,0.66)
+ instance.mesh=MODELS.tool_mesh(asset_name.replace("stone_",""))
  _pivot.add_child(instance)
  return instance
-func _refresh():
+func _refresh(_index = null):
  if _axe==null:
   return
  var selected=InventoryManager.get_selected_item_id()
@@ -44,14 +41,17 @@ func play_swing():
  if _pivot.visible:
   _swing_time=0.0
 func _process(delta):
- if _swing_time<0.0:
-  return
- _swing_time+=delta
- var progress=clamp(_swing_time/0.30,0.0,1.0)
- var amount=progress/0.34 if progress<0.34 else 1.0-(progress-0.34)/0.66
- _pivot.rotation=_rest_rotation+Vector3(-0.92,-0.08,0.20)*amount
- _pivot.translation=_rest_position+Vector3(-0.035,0.045,0.07)*amount
- if progress>=1.0:
-  _swing_time=-1.0
-  _pivot.rotation=_rest_rotation
-  _pivot.translation=_rest_position
+ _time+=delta
+ var body=get_parent().get_parent().get_parent()
+ var speed=Vector2(body.velocity.x,body.velocity.z).length() if "velocity" in body else 0.0
+ var step=_time*(9.0 if speed>1.0 else 1.6)
+ var sway=Vector3(cos(step*0.5),sin(step),0)*(0.022 if speed>1.0 else 0.006)
+ var amount=0.0
+ if _swing_time>=0.0:
+  _swing_time+=delta
+  var progress=clamp(_swing_time/0.34,0.0,1.0)
+  amount=sin(progress*PI)
+  if progress>=1.0:
+   _swing_time=-1.0
+ _pivot.rotation=_rest_rotation+Vector3(-1.15,0.1,0.35)*amount
+ _pivot.translation=_rest_position+sway+Vector3(-0.14,0.03,-0.1)*amount

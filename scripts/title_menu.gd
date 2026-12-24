@@ -48,7 +48,7 @@ func _build_menu():
  title.rect_min_size=Vector2(0,62)
  col.add_child(title)
  var sub=Label.new()
- sub.text="SURVIVE THE SHORE. BUILD BEYOND IT."
+ sub.text="THE LIGHT WENT OUT. SOMEONE HAS TO KEEP IT."
  sub.align=Label.ALIGN_CENTER
  sub.add_color_override("font_color",Color(0.57,0.70,0.61))
  col.add_child(sub)

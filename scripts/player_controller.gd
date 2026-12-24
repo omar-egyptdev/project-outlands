@@ -22,6 +22,17 @@ var _building_placer = null
 var _survival_stats = null
 var _dead = false
 var _footstep_timer = 0.0
+var _coyote = 0.0
+var _jump_buffer = 0.0
+var _use_cooldown = 0.0
+var _bob = 0.0
+var _land_dip = 0.0
+var _was_on_floor = true
+var _fall_speed = 0.0
+var _push = Vector3.ZERO
+var _shake = 0.0
+signal damaged
+onready var _camera = $Head/Camera
 func _ready():
  add_to_group("player")
  _ensure_input()
@@ -90,49 +101,71 @@ func _unhandled_input(event):
   rotate_y(-event.relative.x*mouse_sensitivity)
   _pitch = clamp(_pitch-event.relative.y*mouse_sensitivity,-1.48,1.48)
   _head.rotation.x = _pitch
- if event.is_action_pressed("interact"):
+ if event is InputEventMouseButton and event.pressed and event.button_index == BUTTON_LEFT and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
   _try_interact()
   get_tree().set_input_as_handled()
 func _physics_process(delta):
  if _dead:
   velocity = Vector3.ZERO
   return
- if _ui_locked:
-  velocity.x = 0
-  velocity.z = 0
-  if not is_on_floor():
-   velocity.y -= float(ProjectSettings.get_setting("physics/3d/default_gravity"))*delta
-  else:
-   velocity.y = 0
-  velocity = move_and_slide(velocity,Vector3.UP)
-  _survival_stats.advance(delta,false)
-  return
- var input = Vector2(Input.get_action_strength("move_right")-Input.get_action_strength("move_left"),Input.get_action_strength("move_back")-Input.get_action_strength("move_forward"))
- if _mobile_movement.length() > 0.05:
-  input = _mobile_movement
- var direction = global_transform.basis.xform(Vector3(input.x,0,input.y)).normalized()
- var wants_sprint = Input.is_action_pressed("sprint") and input.length() > 0.05 and _survival_stats.can_sprint()
- var speed = sprint_speed if wants_sprint else walk_speed
- var target = direction*speed
- velocity.x = move_toward(velocity.x,target.x,acceleration*delta)
- velocity.z = move_toward(velocity.z,target.z,acceleration*delta)
- var gravity = float(ProjectSettings.get_setting("physics/3d/default_gravity"))
- if not is_on_floor():
-  velocity.y -= gravity*delta
- elif Input.is_action_just_pressed("jump") or _mobile_jump:
-  if _survival_stats.consume_stamina(8.0):
-   velocity.y = jump_velocity
+ _use_cooldown = max(0.0, _use_cooldown - delta)
+ var input = Vector2.ZERO
+ if not _ui_locked:
+  input = Vector2(Input.get_action_strength("move_right")-Input.get_action_strength("move_left"),Input.get_action_strength("move_back")-Input.get_action_strength("move_forward"))
+  if _mobile_movement.length() > 0.05:
+   input = _mobile_movement
+  input = input.clamped(1.0)
+ var on_floor = is_on_floor()
+ var wants_sprint = not _ui_locked and Input.is_action_pressed("sprint") and input.y < -0.1 and _survival_stats.can_sprint()
+ var target = global_transform.basis.xform(Vector3(input.x,0,input.y)) * (sprint_speed if wants_sprint else walk_speed)
+ var rate = (60.0 if input != Vector2.ZERO else 45.0) if on_floor else 14.0
+ var flat = Vector2(velocity.x, velocity.z).move_toward(Vector2(target.x, target.z), rate*delta)
+ velocity.x = flat.x
+ velocity.z = flat.y
+ # Coyote time and jump buffering make jumps feel responsive.
+ _coyote = 0.12 if on_floor else max(0.0, _coyote - delta)
+ _jump_buffer = max(0.0, _jump_buffer - delta)
+ if not _ui_locked and (Input.is_action_just_pressed("jump") or _mobile_jump):
+  _jump_buffer = 0.15
  _mobile_jump = false
+ var jumped = false
+ if _jump_buffer > 0.0 and _coyote > 0.0 and _survival_stats.consume_stamina(8.0):
+  velocity.y = jump_velocity + 1.0
+  _jump_buffer = 0.0
+  _coyote = 0.0
+  jumped = true
+ elif not on_floor:
+  velocity.y -= (14.0 if velocity.y > 0.0 and Input.is_action_pressed("jump") else 22.0) * delta
+ _fall_speed = min(velocity.y, 0.0)
  _survival_stats.advance(delta,wants_sprint)
- velocity = move_and_slide(velocity,Vector3.UP)
- var horizontal_speed = Vector2(velocity.x, velocity.z).length()
- if is_on_floor() and horizontal_speed > 1.0:
+ _push = _push.linear_interpolate(Vector3.ZERO, min(1.0, delta*8.0))
+ var snap = Vector3.DOWN*0.35 if on_floor and not jumped else Vector3.ZERO
+ var moved = move_and_slide_with_snap(velocity + _push, snap, Vector3.UP, true, 4, deg2rad(50))
+ velocity.y = moved.y
+ if is_on_floor() and not _was_on_floor:
+  _land_dip = 0.14
+  AudioManager.play("footstep", -5.0, 0.8)
+ _was_on_floor = is_on_floor()
+ _update_camera(delta, Vector2(moved.x, moved.z).length(), wants_sprint)
+ if not _ui_locked and Input.is_action_pressed("interact") and _use_cooldown <= 0.0:
+  _try_interact()
+func _update_camera(delta, speed, sprinting):
+ if is_on_floor() and speed > 1.0:
+  _bob += delta * speed * 1.7
   _footstep_timer -= delta
   if _footstep_timer <= 0.0:
    AudioManager.play("footstep", -10.0, rand_range(0.92, 1.08))
-   _footstep_timer = 0.32 if wants_sprint else 0.46
- else:
-  _footstep_timer = 0.0
+   _footstep_timer = 0.3 if sprinting else 0.44
+ _land_dip = move_toward(_land_dip, 0.0, delta*0.7)
+ _shake = max(0.0, _shake - delta)
+ var amount = clamp(speed / sprint_speed, 0.0, 1.0)
+ var offset = Vector3(cos(_bob)*0.03, abs(sin(_bob))*0.055, 0) * amount
+ offset.y -= _land_dip
+ offset += Vector3(rand_range(-1,1), rand_range(-1,1), 0) * _shake * 0.12
+ _camera.translation = _camera.translation.linear_interpolate(offset, min(1.0, delta*18.0))
+ _camera.fov = lerp(_camera.fov, 86.0 if sprinting else 78.0, min(1.0, delta*8.0))
+func push(force):
+ _push = force
 func set_hud(hud):
  _hud = hud
 func set_ui_locked(value):
@@ -161,9 +194,11 @@ func take_damage(amount):
  if _dead or _survival_stats == null:
   return 0.0
  var applied = _survival_stats.take_damage(amount)
+ _shake = 0.25
+ emit_signal("damaged")
  AudioManager.play("enemy_hit", -7.0, rand_range(0.94, 1.05))
  if _hud != null:
-  _hud.show_message("You were hit for %d damage. %s" % [int(applied), _survival_stats.get_summary()])
+  _hud.show_message("You were hit for %d damage." % int(applied))
  return applied
 func get_interaction_target():
  if _ui_locked or _dead:
@@ -190,8 +225,9 @@ func request_mobile_interact():
  elif not _ui_locked:
   _try_interact()
 func _try_interact():
- if _ui_locked or _dead:
+ if _ui_locked or _dead or _use_cooldown > 0.0:
   return
+ _use_cooldown = 0.4
  if _survival_stats.consume_selected_food():
   show_message("Ate food. " + _survival_stats.get_summary())
   if _hud != null:
